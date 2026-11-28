@@ -1,0 +1,56 @@
+# Edge Functions
+
+| Function | What it does | Who may call it |
+|---|---|---|
+| `jofotara-submit` | Checks an invoice, builds its UBL 2.1 XML, sends it to JoFotara, stores cleared / rejected and the QR code | Members of the invoice's company |
+| `jofotara-link` | Stores or removes a company's JoFotara Client ID and Secret Key | The company's owner |
+| `zirr-agent` | Zirr Agent: answers about the company's invoices and drafts invoices | Members of the company |
+
+`_shared/ubl.ts` (the XML and the checks) and `_shared/jofotara.ts` (sending and reading the answer) are plain
+TypeScript with tests: `node --experimental-strip-types --test supabase/functions/_shared/ubl_test.ts`.
+
+## Deploy
+
+```bash
+supabase link --project-ref <ref>
+supabase db push
+supabase secrets set ANTHROPIC_API_KEY=... ZIRR_AGENT_MODEL=claude-opus-5-5
+supabase functions deploy jofotara-submit
+supabase functions deploy jofotara-link
+supabase functions deploy zirr-agent
+```
+
+`SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are given to every function by Supabase.
+
+## JoFotara: what the code follows
+
+Checked on 2026-11-28 against the ISTD developer guide v1.5 as summarised by
+[Qoyod's developer notes](https://www.qoyod.com/en/learn/jofotara-api-endpoint/) and the open-source
+[JoFotara PHP SDK](https://packagist.org/packages/jafar-albadarneh/jofotara). The official guide itself (Arabic PDF
+from the ISTD portal) should be read once more before the first live invoice.
+
+- `POST https://backend.jofotara.gov.jo/core/invoices/` with headers `Client-Id`, `Secret-Key`, and JSON
+  `{"invoice": "<base64 of the UBL 2.1 XML>"}`.
+- `EINV_STATUS` decides acceptance, not HTTP 200. `SUBMITTED` and `ALREADY_SUBMITTED` count as cleared;
+  `EINV_QR` is stored as the QR code. 400 is a rejection (`EINV_RESULTS` / `EINV_MESSAGE`), 403 bad keys,
+  500 tax number or sequence, 504 JoFotara unreachable. A network or key error leaves the invoice to send again.
+- ProfileID `reporting:1.0`; the opening `<Invoice>` tag on one line; amounts to 3 decimals; no negatives.
+- InvoiceTypeCode `388` (`381` for a credit), with `name` = trade type, payment (1 cash, 2 receivable) and family
+  (2 general sales tax): `012` or `022`. Income invoices (no GST) and special sales tax are not in the MVP.
+- The invoice UUID is made once and reused on every retry, so a resend cannot clear an invoice twice.
+- Credit invoices carry a `BillingReference` to the original number, UUID and total, and the reason.
+- Amount attributes use `currencyID="JO"`, as in the ISTD samples (`CURRENCY_ATTR` in `ubl.ts`).
+
+**No sandbox.** ISTD offers no test environment. Without stored keys, `jofotara-submit` checks the invoice and marks
+it `ready`. The first live test: link the keys, send one small invoice dated today, then credit it in full.
+
+**Getting the keys:** in the JoFotara portal (portal.jofotara.gov.jo), open Device linking (ربط الأجهزة), choose the
+income-source sequence, and copy the Client ID and Secret Key into Zirr Invoice → Settings → JoFotara. Each
+sequence has its own pair.
+
+## Zirr Agent
+
+Uses the Claude API through `@anthropic-ai/sdk`, model `claude-opus-5-5` at low effort by default; set
+`ZIRR_AGENT_MODEL` to change it (for example `claude-haiku-5-5`, about forty times cheaper per token, if answers
+hold up). It reads only what the caller can see (row-level security), never saves or sends, and returns drafts for
+the person to review. Without `ANTHROPIC_API_KEY` it answers 503 and the app says the agent is not switched on.
