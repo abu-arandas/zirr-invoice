@@ -13,6 +13,10 @@ class Brand {
   /// (`zirr-invoice@<commit>`), so reports from different products never mix in one Sentry project.
   static const slug = 'zirr-invoice';
 
+  /// The database schema this product's tables live in: its product code in zirr.products. Every Zirr product shares
+  /// one Supabase project, so each keeps to its own schema (zirr-starter docs/PLATFORM.md).
+  static const dbSchema = 'invoice';
+
   /// The colour every screen's palette is made from: Zirr denim. Buttons and links use it as it is.
   static const seedColor = Color(0xFF2B4C8C);
 

@@ -202,7 +202,7 @@ class Invoice {
 class InvoiceDraft {
   const InvoiceDraft({this.customerId, this.payment = Payment.receivable, this.note, this.lines = const [], this.issueDate});
 
-  /// Reads the draft_invoice tool's answer (supabase/functions/zirr-agent).
+  /// Reads the draft_invoice tool's answer (supabase/functions/invoice-agent).
   factory InvoiceDraft.fromAgent(Map<String, Object?> json) => InvoiceDraft(
     customerId: json['customer_id'] as String?,
     payment: Payment.fromCode(json['payment'] as String?),

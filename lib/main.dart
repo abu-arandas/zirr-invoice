@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'bindings/app_binding.dart';
+import 'config/brand.dart';
 import 'config/env.dart';
 import 'config/errors.dart';
 import 'services/agent_service.dart';
@@ -19,7 +20,12 @@ void main() => runReportingErrors(() async {
   final problem = env.problem;
   if (problem != null) return runApp(StartupProblem(problem));
   try {
-    await Supabase.initialize(url: env.supabaseUrl, publishableKey: env.supabaseKey).timeout(const Duration(seconds: 30));
+    await Supabase.initialize(
+      url: env.supabaseUrl,
+      publishableKey: env.supabaseKey,
+      // Tables and functions are read from Zirr Invoice's own schema of the shared Zirr project.
+      postgrestOptions: const PostgrestClientOptions(schema: Brand.dbSchema),
+    ).timeout(const Duration(seconds: 30));
   } catch (_) {
     return runApp(const StartupProblem('The server did not answer. Check the connection and reload.'));
   }

@@ -30,7 +30,7 @@ abstract interface class InvoicesRepository {
   /// Deletes a draft.
   Future<void> remove(String id);
 
-  /// Checks the invoice and sends it to JoFotara (supabase/functions/jofotara-submit).
+  /// Checks the invoice and sends it to JoFotara (supabase/functions/invoice-jofotara-submit).
   Future<SendResult> send(String id);
 }
 
@@ -87,7 +87,7 @@ class SupabaseInvoicesRepository implements InvoicesRepository {
   @override
   Future<SendResult> send(String id) async {
     try {
-      final res = await _client.functions.invoke('jofotara-submit', body: {'invoice_id': id});
+      final res = await _client.functions.invoke('invoice-jofotara-submit', body: {'invoice_id': id});
       return _result(res.data);
     } on FunctionException catch (e) {
       final details = e.details;

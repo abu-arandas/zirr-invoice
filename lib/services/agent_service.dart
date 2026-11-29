@@ -4,7 +4,7 @@ import '../models/agent_message.dart';
 import '../models/invoice.dart';
 import 'company_repository.dart';
 
-/// Zirr Agent (supabase/functions/zirr-agent): answers about the company's invoices and drafts new ones.
+/// Zirr Agent (supabase/functions/invoice-agent): answers about the company's invoices and drafts new ones.
 abstract interface class AgentService {
   Future<AgentMessage> ask(String companyId, List<AgentMessage> history, {required String locale});
 }
@@ -18,7 +18,7 @@ class SupabaseAgentService implements AgentService {
   Future<AgentMessage> ask(String companyId, List<AgentMessage> history, {required String locale}) async {
     try {
       final res = await _client.functions.invoke(
-        'zirr-agent',
+        'invoice-agent',
         body: {
           'company_id': companyId,
           'locale': locale,

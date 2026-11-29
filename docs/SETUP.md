@@ -5,10 +5,13 @@ keys that cannot be right, shows why instead of starting.
 
 ## A Supabase project
 
-1. Create a project at supabase.com. Pick the region the client's data must stay in (Frankfurt is closest to
-   Jordan) and write it down for the client: data-protection law cares where data lives.
-2. Run the migrations in `supabase/migrations`, oldest first: paste each into the SQL editor, or use the Supabase
-   CLI (`supabase link` then `supabase db push`).
+1. Zirr Invoice runs on the shared Zirr project (docs/PLATFORM.md), which already has the `zirr` core. Only a client
+   who must have a project of their own gets a new one: pick the region their data must stay in (Frankfurt is
+   closest to Jordan) and write it down for them, since data-protection law cares where data lives.
+2. On the shared project, apply `supabase/migrations/20261129100000_invoicing.sql` in the SQL editor, record it with
+   `insert into zirr.migrations (product, version, name) values ('invoice', '20261129100000', '20261129100000_invoicing.sql')`,
+   and add `invoice` under **Project Settings → Data API → Exposed schemas**. On a project of its own, run every
+   file in `supabase/migrations`, oldest first.
 3. Decide who makes accounts (see "Sign-up and password reset" below). People can create their own from the
    sign-in page, or you can add them in **Authentication → Users** with an email and password.
 4. In **Project Settings → API**, copy the project URL and the **publishable** (anon) key. Never put the service-role

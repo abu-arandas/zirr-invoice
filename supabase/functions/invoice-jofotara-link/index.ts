@@ -9,13 +9,13 @@ serve(async (req) => {
   const companyId = body.company_id;
   if (typeof companyId !== 'string') return json({ error: 'company_id is required' }, 400);
 
-  const { data: owner } = await userClient(req).rpc('is_owner', { company: companyId });
+  const { data: owner } = await userClient(req).schema('zirr').rpc('is_owner', { company: companyId });
   if (owner !== true) return json({ error: 'Only the company owner can link JoFotara.' }, 403);
 
   const admin = serviceClient();
   if (body.unlink === true) {
     await admin.from('jofotara_links').delete().eq('company_id', companyId);
-    await admin.from('companies').update({ jofotara_linked: false }).eq('id', companyId);
+    await admin.from('company_settings').update({ jofotara_linked: false }).eq('company_id', companyId);
     return json({ linked: false });
   }
 
@@ -28,6 +28,6 @@ serve(async (req) => {
     .from('jofotara_links')
     .upsert({ company_id: companyId, client_id: clientId, secret_key: secretKey, linked_by: user.user?.id ?? null, linked_at: new Date().toISOString() });
   if (error) throw error;
-  await admin.from('companies').update({ jofotara_linked: true }).eq('id', companyId);
+  await admin.from('company_settings').update({ jofotara_linked: true }).eq('company_id', companyId);
   return json({ linked: true });
 });

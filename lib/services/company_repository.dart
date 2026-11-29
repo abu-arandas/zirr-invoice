@@ -40,23 +40,27 @@ class SupabaseCompanyRepository implements CompanyRepository {
 
   @override
   Future<Company> create({required String name, required String taxNumber, required String incomeSource, String? phone, String? address}) async {
-    final row = await _client.rpc<Map<String, dynamic>>(
-      'create_company',
-      params: {'name': name, 'tax_number': taxNumber, 'income_source': incomeSource, 'phone': phone, 'address': address},
-    );
+    final row = await _client
+        .rpc<Map<String, dynamic>>(
+          'create_company',
+          params: {'name': name, 'tax_number': taxNumber, 'income_source': incomeSource, 'phone': phone, 'address': address},
+        )
+        .single();
     return Company.fromJson(row);
   }
 
   @override
-  Future<Company> update(Company company) async =>
-      Company.fromJson(await _client.from('companies').update(company.toProfileJson()).eq('id', company.id).select().single());
+  Future<Company> update(Company company) async => Company.fromJson(
+    // The name, tax number, phone and address are the shared Zirr company's; update_company saves both halves.
+    await _client.rpc<Map<String, dynamic>>('update_company', params: {'id': company.id, ...company.toProfileJson()}).single(),
+  );
 
   @override
   Future<void> linkJoFotara(String companyId, {required String clientId, required String secretKey}) =>
-      _invoke('jofotara-link', {'company_id': companyId, 'client_id': clientId, 'secret_key': secretKey});
+      _invoke('invoice-jofotara-link', {'company_id': companyId, 'client_id': clientId, 'secret_key': secretKey});
 
   @override
-  Future<void> unlinkJoFotara(String companyId) => _invoke('jofotara-link', {'company_id': companyId, 'unlink': true});
+  Future<void> unlinkJoFotara(String companyId) => _invoke('invoice-jofotara-link', {'company_id': companyId, 'unlink': true});
 
   Future<void> _invoke(String name, Map<String, Object?> body) async {
     try {

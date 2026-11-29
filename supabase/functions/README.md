@@ -1,10 +1,12 @@
 # Edge Functions
 
+Every Zirr product shares one Supabase project, so each function's name starts with the product's code.
+
 | Function | What it does | Who may call it |
 |---|---|---|
-| `jofotara-submit` | Checks an invoice, builds its UBL 2.1 XML, sends it to JoFotara, stores cleared / rejected and the QR code | Members of the invoice's company |
-| `jofotara-link` | Stores or removes a company's JoFotara Client ID and Secret Key | The company's owner |
-| `zirr-agent` | Zirr Agent: answers about the company's invoices and drafts invoices | Members of the company |
+| `invoice-jofotara-submit` | Checks an invoice, builds its UBL 2.1 XML, sends it to JoFotara, stores cleared / rejected and the QR code | Members of the invoice's company |
+| `invoice-jofotara-link` | Stores or removes a company's JoFotara Client ID and Secret Key | The company's owner |
+| `invoice-agent` | Zirr Agent: answers about the company's invoices and drafts invoices | Members of the company |
 
 `_shared/ubl.ts` (the XML and the checks) and `_shared/jofotara.ts` (sending and reading the answer) are plain
 TypeScript with tests: `node --experimental-strip-types --test supabase/functions/_shared/ubl_test.ts`.
@@ -12,12 +14,13 @@ TypeScript with tests: `node --experimental-strip-types --test supabase/function
 ## Deploy
 
 ```bash
+# The shared Zirr project already has the zirr core. Apply supabase/migrations/20261129100000_invoicing.sql in the
+# SQL editor and record it in zirr.migrations (product 'invoice'); expose the `invoice` schema under Data API.
 supabase link --project-ref <ref>
-supabase db push
 supabase secrets set ANTHROPIC_API_KEY=... ZIRR_AGENT_MODEL=claude-opus-5-5
-supabase functions deploy jofotara-submit
-supabase functions deploy jofotara-link
-supabase functions deploy zirr-agent
+supabase functions deploy invoice-jofotara-submit
+supabase functions deploy invoice-jofotara-link
+supabase functions deploy invoice-agent
 ```
 
 `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are given to every function by Supabase.
@@ -41,7 +44,7 @@ from the ISTD portal) should be read once more before the first live invoice.
 - Credit invoices carry a `BillingReference` to the original number, UUID and total, and the reason.
 - Amount attributes use `currencyID="JO"`, as in the ISTD samples (`CURRENCY_ATTR` in `ubl.ts`).
 
-**No sandbox.** ISTD offers no test environment. Without stored keys, `jofotara-submit` checks the invoice and marks
+**No sandbox.** ISTD offers no test environment. Without stored keys, `invoice-jofotara-submit` checks the invoice and marks
 it `ready`. The first live test: link the keys, send one small invoice dated today, then credit it in full.
 
 **Getting the keys:** in the JoFotara portal (portal.jofotara.gov.jo), open Device linking (ربط الأجهزة), choose the

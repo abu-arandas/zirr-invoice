@@ -67,11 +67,17 @@ the screens.
 
 ## Tenancy
 
-Every table carries a `company_id`, and every policy checks membership through `is_member()` (owners through
-`is_owner()`). A company is made only by `create_company()`, which makes its maker the owner. Column grants keep the
-app away from numbers, totals, status and JoFotara's answer: triggers and the Edge Functions set those. The JoFotara
-keys live in `jofotara_links`, which no app role can read. `supabase/tests/rls_test.sql` proves all of it. A licensed product handed to an agency usually gets its own Supabase
-project instead, which is the simplest isolation.
+Zirr Invoice runs on the shared Zirr Supabase project with one login for every Zirr product (docs/PLATFORM.md).
+The company, its people and its subscription live in the shared `zirr` core; everything invoicing adds lives in
+the `invoice` schema (`Brand.dbSchema`). Every table carries a `company_id` that points at `zirr.companies`, and every
+policy checks `zirr.can_use(company_id, 'invoice')`: the person belongs to the company and its Zirr Invoice
+subscription is open. `invoice.companies` is a view of the shared company plus its invoicing settings (income-source
+sequence, JoFotara flag). A company is made by `invoice.create_company()`, which makes its maker the owner and starts
+the trial; a company that already runs another Zirr product adds invoicing with `invoice.add_to_company()` and keeps
+its data. Column grants keep the app away from numbers, totals, status and JoFotara's answer: triggers and the Edge
+Functions set those. The JoFotara keys live in `jofotara_links`, which no app role can read.
+`supabase/tests/rls_test.sql` proves all of it. A licensed copy handed to an agency can still get its own Supabase
+project: run the migrations there, the core first.
 
 ## Why GetX, and the way out
 

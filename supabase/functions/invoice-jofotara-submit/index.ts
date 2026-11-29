@@ -19,10 +19,14 @@ serve(async (req) => {
   const db = userClient(req);
   const { data: inv } = await db
     .from('invoices')
-    .select('*, company:companies(*), customer:customers(*), lines:invoice_lines(*), original:invoices!original_id(number, uuid, total)')
+    .select('*, customer:customers(*), lines:invoice_lines(*), original:invoices!original_id(number, uuid, total)')
     .eq('id', invoiceId)
     .maybeSingle();
   if (!inv) return json({ error: 'Invoice not found' }, 404);
+  // The seller comes from the companies view (the shared company plus its invoicing settings), read separately
+  // because it joins two schemas and has no foreign key to embed through.
+  const { data: company } = await db.from('companies').select('name, tax_number, income_source').eq('id', inv.company_id).maybeSingle();
+  if (!company) return json({ error: 'Invoice not found' }, 404);
   if (inv.status === 'cleared') return json({ status: 'cleared', qr: inv.jofotara_qr });
 
   const lines = [...inv.lines].sort((a, b) => a.position - b.position);
@@ -34,7 +38,7 @@ serve(async (req) => {
     kind: inv.kind,
     payment: inv.payment,
     note: inv.note,
-    seller: { taxNumber: inv.company.tax_number, name: inv.company.name, incomeSource: inv.company.income_source },
+    seller: { taxNumber: company.tax_number, name: company.name, incomeSource: company.income_source },
     buyer: inv.customer && {
       name: inv.customer.name,
       idType: inv.customer.id_type,
