@@ -73,10 +73,8 @@ class InvoiceLine {
     return null;
   }
 
-  Map<String, Object?> toJson({required String invoiceId, required String companyId, required int position}) => {
-    'invoice_id': invoiceId,
-    'company_id': companyId,
-    'position': position,
+  /// The line as invoice.save_invoice takes it; the database adds the invoice, the company and the position.
+  Map<String, Object?> toJson() => {
     'description': description.trim(),
     'quantity': round3(quantity),
     'unit_price': round3(unitPrice),
@@ -85,14 +83,18 @@ class InvoiceLine {
     'tax_rate': effectiveRate,
   };
 
-  InvoiceLine copyWith({String? description, double? quantity, double? unitPrice, double? discount, TaxCategory? taxCategory}) => InvoiceLine(
-    description: description ?? this.description,
-    quantity: quantity ?? this.quantity,
-    unitPrice: unitPrice ?? this.unitPrice,
-    discount: discount ?? this.discount,
-    taxCategory: taxCategory ?? this.taxCategory,
-    taxRate: taxRate,
-  );
+  /// A line moved to sales tax from exempt or zero-rated (rate 0) takes the general rate; its own rate otherwise.
+  InvoiceLine copyWith({String? description, double? quantity, double? unitPrice, double? discount, TaxCategory? taxCategory}) {
+    final category = taxCategory ?? this.taxCategory;
+    return InvoiceLine(
+      description: description ?? this.description,
+      quantity: quantity ?? this.quantity,
+      unitPrice: unitPrice ?? this.unitPrice,
+      discount: discount ?? this.discount,
+      taxCategory: category,
+      taxRate: category == TaxCategory.standard && taxRate == 0 ? generalSalesTax : taxRate,
+    );
+  }
 }
 
 /// What a set of lines adds up to.

@@ -8,7 +8,8 @@ keys that cannot be right, shows why instead of starting.
 1. Zirr Invoice runs on the shared Zirr project (docs/PLATFORM.md), which already has the `zirr` core. Only a client
    who must have a project of their own gets a new one: pick the region their data must stay in (Frankfurt is
    closest to Jordan) and write it down for them, since data-protection law cares where data lives.
-2. On the shared project, apply `supabase/migrations/20261129100000_invoicing.sql` in the SQL editor, record it with
+2. On the shared project, apply `supabase/migrations/20261129100000_invoicing.sql` and then
+   `20261202000000_invoice_fixes.sql` in the SQL editor, and record each, for example
    `insert into zirr.migrations (product, version, name) values ('invoice', '20261129100000', '20261129100000_invoicing.sql')`,
    and add `invoice` under **Project Settings → Data API → Exposed schemas**. On a project of its own, run every
    file in `supabase/migrations`, oldest first.

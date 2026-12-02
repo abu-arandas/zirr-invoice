@@ -162,7 +162,32 @@ const ar = <String, String>{
   'The income source sequence must be digits.': 'يجب أن يكون تسلسل مصدر الدخل أرقامًا.',
   'Add at least one line.': 'أضف بندًا واحدًا على الأقل.',
   'A receivable invoice needs a customer.': 'فاتورة الذمم تحتاج إلى عميل.',
-  'A cash invoice above JOD 10,000 needs a customer.': 'الفاتورة النقدية فوق 10,000 دينار تحتاج إلى عميل.',
+  'A cash invoice of JOD 10,000 or more needs a customer.': 'الفاتورة النقدية بقيمة 10,000 دينار أو أكثر تحتاج إلى عميل.',
+  'The issue date must be yyyy-mm-dd.': 'يجب أن يكون تاريخ الإصدار بصيغة سنة-شهر-يوم.',
+  'A credit invoice keeps the payment type of the invoice it corrects.': 'تحافظ فاتورة المرتجع على نوع الدفع في الفاتورة التي تصحّحها.',
+  // A line's problem from the check before JoFotara: "Line 2: ..." with the rest translated (trMessage).
+  'Line @n: @problem': 'البند @n: @problem',
+  'the quantity must be more than zero.': 'يجب أن تكون الكمية أكبر من صفر.',
+  'amounts cannot be negative.': 'لا تكون المبالغ سالبة.',
+  'the discount is more than the line.': 'الخصم أكبر من قيمة البند.',
+  'exempt and zero-rated lines have no tax.': 'البنود المعفاة والخاضعة بنسبة صفر بلا ضريبة.',
+  "a credit line must be one of the invoice's lines, at the same price.": 'يجب أن يكون بند المرتجع من بنود الفاتورة نفسها وبالسعر نفسه.',
+  'more is returned than was invoiced.': 'الكمية المرتجعة أكثر مما فُوتر.',
+  // JoFotara's answers when an invoice could not be cleared (supabase/functions/_shared/jofotara.ts).
+  'JoFotara refused the Client ID or Secret Key.': 'رفضت جوفوترة معرّف العميل أو المفتاح السري.',
+  'JoFotara did not accept the tax number, the income source sequence or a tax rate on this invoice.':
+      'لم تقبل جوفوترة الرقم الضريبي أو تسلسل مصدر الدخل أو إحدى نسب الضريبة في هذه الفاتورة.',
+  'JoFotara could not be reached. Try again in a few minutes.': 'تعذّر الوصول إلى جوفوترة. حاول بعد بضع دقائق.',
+  'Invoice not found': 'الفاتورة غير موجودة',
+  // Set-up for a company that already runs another Zirr product.
+  'Your company already uses Zirr': 'شركتك تستخدم زِرّ بالفعل',
+  'Start Zirr Invoice on it: the same company, people and sign-in, with nothing to move.':
+      'فعّل زِرّ للفوترة عليها: الشركة والفريق وتسجيل الدخول أنفسهم، دون نقل أي بيانات.',
+  'Start Zirr Invoice': 'فعّل زِرّ للفوترة',
+  'Or set up a new company below.': 'أو أنشئ شركة جديدة في الأسفل.',
+  'Zirr Invoice is paused for this company. Contact Arandas Tech to open it again.': 'زِرّ للفوترة متوقف لهذه الشركة. تواصل مع Arandas Tech لإعادة تفعيله.',
+  'Company not found': 'الشركة غير موجودة',
+  'Cleared by JoFotara. Its QR code is in the JoFotara portal.': 'قبلتها جوفوترة. رمز QR الخاص بها في بوابة جوفوترة.',
   'The customer phone must be 9 to 14 digits.': 'يجب أن يكون هاتف العميل من 9 إلى 14 رقمًا.',
   'The customer postal code is at most 5 characters.': 'الرمز البريدي للعميل 5 خانات على الأكثر.',
   'A credit invoice must point at the invoice it corrects.': 'يجب أن تشير فاتورة المرتجع إلى الفاتورة التي تصحّحها.',

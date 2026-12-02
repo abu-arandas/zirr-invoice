@@ -28,7 +28,15 @@ void main() {
   test('a line taxed as exempt carries no tax even with a rate', () {
     const line = InvoiceLine(description: 'x', quantity: 1, unitPrice: 100, taxCategory: TaxCategory.zeroRated);
     expect(line.tax, 0);
-    expect(line.toJson(invoiceId: 'i', companyId: 'c', position: 1)['tax_rate'], 0);
+    expect(line.toJson()['tax_rate'], 0);
+  });
+
+  test('an exempt line switched to sales tax takes the general rate', () {
+    final taxed = books.copyWith(taxCategory: TaxCategory.standard);
+    expect(taxed.taxRate, generalSalesTax);
+    expect(taxed.tax, round3(14.25 * 0.16));
+    // A line already on sales tax keeps its own rate.
+    expect(consulting.copyWith(quantity: 1).taxRate, 16);
   });
 
   test('line problems', () {

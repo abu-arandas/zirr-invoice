@@ -8,9 +8,19 @@
 //    the same invoice twice.
 import { json, serve, serviceClient, userClient } from '../_shared/http.ts';
 import { send } from '../_shared/jofotara.ts';
-import { buildXml, problems, toBase64, type UblInvoice } from '../_shared/ubl.ts';
+import { buildXml, problems, toBase64, type UblInvoice, type UblLine } from '../_shared/ubl.ts';
 
 const num = (v: unknown) => Number(v ?? 0);
+
+// deno-lint-ignore no-explicit-any
+const toLine = (l: any): UblLine => ({
+  description: l.description,
+  quantity: num(l.quantity),
+  unitPrice: num(l.unit_price),
+  discount: num(l.discount),
+  taxCategory: l.tax_category,
+  taxRate: num(l.tax_rate),
+});
 
 serve(async (req) => {
   const { invoice_id: invoiceId } = await req.json().catch(() => ({}));
@@ -19,7 +29,7 @@ serve(async (req) => {
   const db = userClient(req);
   const { data: inv } = await db
     .from('invoices')
-    .select('*, customer:customers(*), lines:invoice_lines(*), original:invoices!original_id(number, uuid, total)')
+    .select('*, customer:customers(*), lines:invoice_lines(*), original:invoices!original_id(number, uuid, total, payment, lines:invoice_lines(*))')
     .eq('id', invoiceId)
     .maybeSingle();
   if (!inv) return json({ error: 'Invoice not found' }, 404);
@@ -47,16 +57,15 @@ serve(async (req) => {
       postalCode: inv.customer.postal_code,
       cityCode: inv.customer.city_code,
     },
-    original: inv.original && { number: inv.original.number, uuid: inv.original.uuid, total: num(inv.original.total) },
+    original: inv.original && {
+      number: inv.original.number,
+      uuid: inv.original.uuid,
+      total: num(inv.original.total),
+      payment: inv.original.payment,
+      lines: inv.original.lines.map(toLine),
+    },
     returnReason: inv.return_reason,
-    lines: lines.map((l) => ({
-      description: l.description,
-      quantity: num(l.quantity),
-      unitPrice: num(l.unit_price),
-      discount: num(l.discount),
-      taxCategory: l.tax_category,
-      taxRate: num(l.tax_rate),
-    })),
+    lines: lines.map(toLine),
   };
 
   const found = problems(ubl);

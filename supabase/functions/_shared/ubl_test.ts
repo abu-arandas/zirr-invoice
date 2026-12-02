@@ -69,6 +69,28 @@ test('a credit invoice references the original and gives its reason', () => {
   assert.match(xml, /<cbc:InstructionNote>Returned one hour<\/cbc:InstructionNote>/);
 });
 
+test('a credit returns invoiced lines only, never more, with the same type', () => {
+  const credit: UblInvoice = {
+    ...invoice,
+    kind: 'credit',
+    original: { number: 'INV-000001', uuid: invoice.uuid, total: 200.43, payment: 'receivable', lines: invoice.lines },
+    returnReason: 'Returned',
+    lines: [{ description: 'Consulting', quantity: 1, unitPrice: 50, discount: 0, taxCategory: 'S', taxRate: 16 }],
+  };
+  assert.deepEqual(problems(credit), []);
+  const wrong = problems({
+    ...credit,
+    payment: 'cash',
+    lines: [
+      { description: 'Consulting', quantity: 4, unitPrice: 50, discount: 0, taxCategory: 'S', taxRate: 16 },
+      { description: 'Something else', quantity: 1, unitPrice: 1, discount: 0, taxCategory: 'S', taxRate: 16 },
+    ],
+  });
+  assert.ok(wrong.includes('A credit invoice keeps the payment type of the invoice it corrects.'));
+  assert.ok(wrong.includes('Line 1: more is returned than was invoiced.'));
+  assert.ok(wrong.includes("Line 2: a credit line must be one of the invoice's lines, at the same price."));
+});
+
 test('problems: what stops an invoice before it is sent', () => {
   assert.deepEqual(problems(invoice), []);
   const bad = problems({
@@ -82,7 +104,10 @@ test('problems: what stops an invoice before it is sent', () => {
   assert.ok(bad.some((p) => p.includes('quantity')));
   assert.ok(bad.some((p) => p.includes('exempt')));
   const bigCash = problems({ ...invoice, payment: 'cash', buyer: null, lines: [{ ...invoice.lines[0], quantity: 300 }] });
-  assert.ok(bigCash.includes('A cash invoice above JOD 10,000 needs a customer.'));
+  assert.ok(bigCash.includes('A cash invoice of JOD 10,000 or more needs a customer.'));
+  // Exactly 10,000.000 also needs the customer.
+  const exact = problems({ ...invoice, payment: 'cash', buyer: null, lines: [{ description: 'x', quantity: 1, unitPrice: 10000, discount: 0, taxCategory: 'Z', taxRate: 0 }] });
+  assert.ok(exact.includes('A cash invoice of JOD 10,000 or more needs a customer.'));
 });
 
 test('base64 keeps Arabic intact', () => {

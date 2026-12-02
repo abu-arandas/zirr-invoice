@@ -11,6 +11,12 @@ abstract interface class CompanyRepository {
 
   Future<Company> update(Company company);
 
+  /// Companies the person owns that run other Zirr products but not Zirr Invoice.
+  Future<List<OtherCompany>> others();
+
+  /// Starts Zirr Invoice for one of [others], saving its tax number first when it has none.
+  Future<Company> addTo(String companyId, {required String incomeSource, String? taxNumber});
+
   /// Stores the JoFotara Client ID and Secret Key (owners only). They are never read back.
   Future<void> linkJoFotara(String companyId, {required String clientId, required String secretKey});
 
@@ -54,6 +60,31 @@ class SupabaseCompanyRepository implements CompanyRepository {
     // The name, tax number, phone and address are the shared Zirr company's; update_company saves both halves.
     await _client.rpc<Map<String, dynamic>>('update_company', params: {'id': company.id, ...company.toProfileJson()}).single(),
   );
+
+  @override
+  Future<List<OtherCompany>> others() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return const [];
+    final rows = await _client
+        .schema('zirr')
+        .from('company_members')
+        .select('company:companies(id, name, tax_number)')
+        .eq('user_id', userId)
+        .eq('role', 'owner');
+    return [
+      for (final row in rows)
+        if (row['company'] case final Map<String, dynamic> company) OtherCompany.fromJson(company),
+    ];
+  }
+
+  @override
+  Future<Company> addTo(String companyId, {required String incomeSource, String? taxNumber}) async {
+    if (taxNumber != null) await _client.schema('zirr').from('companies').update({'tax_number': taxNumber}).eq('id', companyId);
+    final row = await _client.rpc<Map<String, dynamic>?>('add_to_company', params: {'company': companyId, 'income_source': incomeSource}).maybeSingle();
+    // Nothing comes back when the company's Zirr Invoice subscription was paused or ended.
+    if (row == null) throw const ServiceFailure('Zirr Invoice is paused for this company. Contact Arandas Tech to open it again.');
+    return Company.fromJson(row);
+  }
 
   @override
   Future<void> linkJoFotara(String companyId, {required String clientId, required String secretKey}) =>

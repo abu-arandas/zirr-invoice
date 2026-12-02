@@ -36,7 +36,8 @@ export interface UblInvoice {
     postalCode?: string | null;
     cityCode?: string | null;
   } | null;
-  original?: { number: string; uuid: string; total: number } | null;
+  /// The invoice a credit corrects. Its lines, when given, are what the credit lines are checked against.
+  original?: { number: string; uuid: string; total: number; payment?: Payment; lines?: UblLine[] } | null;
   returnReason?: string | null;
   lines: UblLine[];
 }
@@ -97,13 +98,25 @@ export function problems(inv: UblInvoice): string[] {
   }
   const total = totals(inv.lines).total;
   if (inv.payment === 'receivable' && !inv.buyer?.name) out.push('A receivable invoice needs a customer.');
-  if (inv.payment === 'cash' && total > 10000 && !inv.buyer?.name) out.push('A cash invoice above JOD 10,000 needs a customer.');
+  // The ISTD rule names invoices "above" JOD 10,000; one of exactly 10,000 is asked for too, which is never wrong.
+  if (inv.payment === 'cash' && total >= 10000 && !inv.buyer?.name) out.push('A cash invoice of JOD 10,000 or more needs a customer.');
   if (inv.buyer?.phone && !/^[0-9]{9,14}$/.test(inv.buyer.phone)) out.push('The customer phone must be 9 to 14 digits.');
   if (inv.buyer?.postalCode && inv.buyer.postalCode.length > 5) out.push('The customer postal code is at most 5 characters.');
   if (inv.kind === 'credit') {
     if (!inv.original) out.push('A credit invoice must point at the invoice it corrects.');
     if (!inv.returnReason) out.push('A credit invoice needs a reason.');
     if (inv.original && total > inv.original.total) out.push('A credit invoice cannot be more than the invoice it corrects.');
+    // JoFotara reads a credit's type from the original and returns lines as they were invoiced: same item and
+    // price, never more than was sold.
+    if (inv.original?.payment && inv.original.payment !== inv.payment) out.push('A credit invoice keeps the payment type of the invoice it corrects.');
+    const sold = inv.original?.lines;
+    if (sold) {
+      for (const [i, l] of inv.lines.entries()) {
+        const match = sold.find((o) => o.description.trim() === l.description.trim() && round3(o.unitPrice) === round3(l.unitPrice) && o.taxCategory === l.taxCategory);
+        if (!match) out.push(`Line ${i + 1}: a credit line must be one of the invoice's lines, at the same price.`);
+        else if (l.quantity > match.quantity) out.push(`Line ${i + 1}: more is returned than was invoiced.`);
+      }
+    }
   }
   return out;
 }

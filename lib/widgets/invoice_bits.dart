@@ -70,6 +70,14 @@ class Jod extends StatelessWidget {
 /// A date as yyyy-mm-dd, the way JoFotara and Jordanian invoices write it.
 String formatDate(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+/// A message from the app or the server in the app's language. The server numbers line problems ("Line 2: the
+/// quantity must be more than zero."), so the number is kept and the rest is translated.
+String trMessage(String text) {
+  final line = RegExp(r'^Line (\d+): (.+)$').firstMatch(text);
+  if (line == null) return text.tr;
+  return 'Line @n: @problem'.trParams({'n': line[1]!, 'problem': line[2]!.tr});
+}
+
 /// A page's error line, in the error colour, or nothing.
 class ErrorLine extends StatelessWidget {
   const ErrorLine(this.error, {super.key});
@@ -82,7 +90,7 @@ class ErrorLine extends StatelessWidget {
     if (text == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Text(text.tr, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+      child: Text(trMessage(text), style: TextStyle(color: Theme.of(context).colorScheme.error)),
     );
   }
 }
