@@ -93,8 +93,9 @@ serve(async (req) => {
   const response = await client.beta.messages.create({
     model: MODEL,
     max_tokens: 4000,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
+    // Server-side fallback (another model answers a request the safety checks decline) exists on the larger models
+    // only; Haiku has none, and the request is rejected if it asks for one.
+    ...(MODEL.startsWith('claude-haiku') ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }),
     output_config: { effort: 'low' },
     system: [
       { type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } },

@@ -17,7 +17,7 @@ TypeScript with tests: `node --experimental-strip-types --test supabase/function
 # The shared Zirr project already has the zirr core. Apply supabase/migrations/2026*_invoic*.sql, oldest first, in the
 # SQL editor and record it in zirr.migrations (product 'invoice'); expose the `invoice` schema under Data API.
 supabase link --project-ref <ref>
-supabase secrets set ANTHROPIC_API_KEY=... ZIRR_AGENT_MODEL=claude-opus-5-5
+supabase secrets set ANTHROPIC_API_KEY=... ZIRR_AGENT_MODEL=claude-haiku-5-5
 supabase functions deploy invoice-jofotara-submit
 supabase functions deploy invoice-jofotara-link
 supabase functions deploy invoice-agent
