@@ -55,7 +55,7 @@ export function readAnswer(httpStatus: number, text: string): JoFotaraResult {
   const reason: Record<number, string> = {
     401: 'JoFotara refused the Client ID or Secret Key.',
     403: 'JoFotara refused the Client ID or Secret Key.',
-    500: 'JoFotara did not accept the tax number or income source sequence for these keys.',
+    500: 'JoFotara did not accept the tax number, the income source sequence or a tax rate on this invoice.',
     504: 'JoFotara could not be reached. Try again in a few minutes.',
   };
   return { outcome: 'error', httpStatus, message: reason[httpStatus] ?? message ?? `JoFotara answered ${httpStatus}.`, raw: body };
@@ -70,6 +70,8 @@ export async function send(xmlBase64: string, creds: Credentials, fetchFn: Fetch
     });
     return readAnswer(res.status, await res.text());
   } catch (e) {
-    return { outcome: 'error', httpStatus: 0, message: `JoFotara could not be reached: ${e instanceof Error ? e.message : e}` };
+    // The cause goes to the function's log; the person gets a message the app can translate.
+    console.error('JoFotara could not be reached', e);
+    return { outcome: 'error', httpStatus: 0, message: 'JoFotara could not be reached. Try again in a few minutes.' };
   }
 }

@@ -43,3 +43,18 @@ class Company {
     jofotaraLinked: jofotaraLinked ?? this.jofotaraLinked,
   );
 }
+
+/// A company the person owns in another Zirr product (Zirr ERP, POS, Commerce...) that does not run Zirr Invoice yet.
+/// Adding Zirr Invoice to it keeps the same company, people and login (zirr-starter docs/PLATFORM.md).
+class OtherCompany {
+  const OtherCompany({required this.id, required this.name, this.taxNumber});
+
+  factory OtherCompany.fromJson(Map<String, Object?> json) =>
+      OtherCompany(id: json['id']! as String, name: json['name']! as String, taxNumber: json['tax_number'] as String?);
+
+  final String id;
+  final String name;
+
+  /// Null when the company has not given one yet; JoFotara needs it, so it is asked for first.
+  final String? taxNumber;
+}

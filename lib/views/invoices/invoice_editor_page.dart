@@ -124,16 +124,19 @@ class _InvoiceEditorPageState extends State<InvoiceEditorPage> {
                                         child: Text(c.name, overflow: TextOverflow.ellipsis),
                                       ),
                                   ],
-                                  onChanged: (id) => _editor.customerId.value = id,
+                                  // A credit invoice is for the same customer as the invoice it corrects.
+                                  onChanged: _editor.isCredit ? null : (id) => _editor.customerId.value = id,
                                 ),
                               ),
                               IconButton(
                                 tooltip: 'New customer'.tr,
                                 icon: const Icon(Icons.person_add_alt),
-                                onPressed: () async {
-                                  final made = await editCustomer(context);
-                                  if (made != null) _editor.customerId.value = made.id;
-                                },
+                                onPressed: _editor.isCredit
+                                    ? null
+                                    : () async {
+                                        final made = await editCustomer(context);
+                                        if (made != null) _editor.customerId.value = made.id;
+                                      },
                               ),
                             ],
                           ),
@@ -143,18 +146,22 @@ class _InvoiceEditorPageState extends State<InvoiceEditorPage> {
                           child: SegmentedButton<Payment>(
                             segments: [for (final p in Payment.values) ButtonSegment(value: p, label: Text(p.label.tr))],
                             selected: {_editor.payment.value},
-                            onSelectionChanged: (s) => _editor.payment.value = s.first,
+                            onSelectionChanged: _editor.isCredit ? null : (s) => _editor.payment.value = s.first,
                           ),
                         ),
                         GridCol(
                           md: 6,
                           child: InkWell(
                             onTap: () async {
+                              final today = DateUtils.dateOnly(DateTime.now());
+                              final first = today.subtract(const Duration(days: 365));
+                              final current = DateUtils.dateOnly(_editor.issueDate.value);
                               final d = await showDatePicker(
                                 context: context,
-                                initialDate: _editor.issueDate.value,
-                                firstDate: DateTime.now().subtract(const Duration(days: 365)),
-                                lastDate: DateTime.now(),
+                                // An older draft opens on the earliest date the picker allows, not outside it.
+                                initialDate: current.isBefore(first) ? first : (current.isAfter(today) ? today : current),
+                                firstDate: first,
+                                lastDate: today,
                               );
                               if (d != null) _editor.issueDate.value = d;
                             },

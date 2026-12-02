@@ -264,23 +264,28 @@ class _JoFotaraPanel extends StatelessWidget {
         children: [
           Text('JoFotara', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
-          if (invoice.status == InvoiceStatus.cleared && qr != null) ...[
-            PopIn(
-              child: Center(
-                child: Container(
-                  color: Colors.white,
-                  padding: const EdgeInsets.all(8),
-                  child: QrImageView(data: qr, size: 180, semanticsLabel: 'JoFotara QR code'.tr),
+          if (invoice.status == InvoiceStatus.cleared) ...[
+            if (qr != null) ...[
+              PopIn(
+                child: Center(
+                  child: Container(
+                    color: Colors.white,
+                    padding: const EdgeInsets.all(8),
+                    child: QrImageView(data: qr, size: 180, semanticsLabel: 'JoFotara QR code'.tr),
+                  ),
                 ),
               ),
+              const SizedBox(height: 8),
+            ],
+            Text(
+              (qr != null ? 'Cleared by JoFotara. Print or share it with this QR code.' : 'Cleared by JoFotara. Its QR code is in the JoFotara portal.').tr,
+              textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 8),
-            Text('Cleared by JoFotara. Print or share it with this QR code.'.tr, textAlign: TextAlign.center),
           ] else ...[
             if (invoice.status == InvoiceStatus.rejected && invoice.message != null)
-              Text(invoice.message!, style: TextStyle(color: theme.colorScheme.error))
+              Text(trMessage(invoice.message!), style: TextStyle(color: theme.colorScheme.error))
             else if (invoice.message != null)
-              Text(invoice.message!, style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
+              Text(trMessage(invoice.message!), style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
             if (!linked)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -297,7 +302,7 @@ class _JoFotaraPanel extends StatelessWidget {
                   children: [
                     Icon(Icons.error_outline, size: 18, color: theme.colorScheme.error),
                     const SizedBox(width: 6),
-                    Expanded(child: Text(p.tr)),
+                    Expanded(child: Text(trMessage(p))),
                   ],
                 ),
               ),

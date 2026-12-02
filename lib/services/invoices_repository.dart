@@ -51,6 +51,7 @@ class SupabaseInvoicesRepository implements InvoicesRepository {
   @override
   Future<Invoice> get(String id) async => Invoice.fromJson(await _client.from('invoices').select(_withParts).eq('id', id).single());
 
+  /// One call to invoice.save_invoice, so the invoice and its lines are saved together or not at all.
   @override
   Future<Invoice> save(String companyId, InvoiceDraft draft, {String? id, String? originalId, String? returnReason}) async {
     final fields = {
@@ -58,26 +59,18 @@ class SupabaseInvoicesRepository implements InvoicesRepository {
       'payment': draft.payment.code,
       'note': (draft.note?.trim().isEmpty ?? true) ? null : draft.note!.trim(),
       'issue_date': ?_date(draft.issueDate),
+      'original_id': ?originalId,
       'return_reason': ?returnReason,
     };
-    final invoices = _client.from('invoices');
-    final String invoiceId;
-    if (id == null) {
-      final row = await invoices
-          .insert({...fields, 'company_id': companyId, 'kind': originalId == null ? 'invoice' : 'credit', 'original_id': ?originalId})
-          .select('id')
-          .single();
-      invoiceId = row['id']! as String;
-    } else {
-      await invoices.update(fields).eq('id', id);
-      invoiceId = id;
-      await _client.from('invoice_lines').delete().eq('invoice_id', id);
-    }
-    if (draft.lines.isNotEmpty) {
-      await _client.from('invoice_lines').insert([
-        for (final (i, line) in draft.lines.indexed) line.toJson(invoiceId: invoiceId, companyId: companyId, position: i + 1),
-      ]);
-    }
+    final invoiceId = await _client.rpc<String>(
+      'save_invoice',
+      params: {
+        'id': id,
+        'company': companyId,
+        'fields': fields,
+        'lines': [for (final line in draft.lines) line.toJson()],
+      },
+    );
     return get(invoiceId);
   }
 

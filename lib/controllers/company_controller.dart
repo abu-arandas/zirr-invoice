@@ -16,6 +16,9 @@ class CompanyController extends GetxController {
 
   final company = Rxn<Company>();
 
+  /// Before set-up: companies the person already runs in other Zirr products, which can add Zirr Invoice.
+  final others = <OtherCompany>[].obs;
+
   /// True until the first load after sign-in finishes, so the app does not flash the set-up page.
   final loading = true.obs;
   final busy = false.obs;
@@ -40,11 +43,15 @@ class CompanyController extends GetxController {
   Future<void> load() async {
     if (!_session.signedIn) {
       company.value = null;
+      others.clear();
       loading.value = false;
       return;
     }
     loading.value = true;
-    await guarded(busy, error, () async => company.value = await _repo.current());
+    await guarded(busy, error, () async {
+      company.value = await _repo.current();
+      others.assignAll(company.value == null ? await _repo.others() : const <OtherCompany>[]);
+    });
     loading.value = false;
   }
 
@@ -53,6 +60,9 @@ class CompanyController extends GetxController {
     error,
     () async => company.value = await _repo.create(name: name, taxNumber: taxNumber, incomeSource: incomeSource, phone: phone, address: address),
   );
+
+  Future<bool> addTo(OtherCompany other, {required String incomeSource, String? taxNumber}) =>
+      guarded(busy, error, () async => company.value = await _repo.addTo(other.id, incomeSource: incomeSource, taxNumber: taxNumber));
 
   Future<bool> saveProfile(Company changed) => guarded(busy, error, () async => company.value = await _repo.update(changed));
 

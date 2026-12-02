@@ -14,7 +14,7 @@ TypeScript with tests: `node --experimental-strip-types --test supabase/function
 ## Deploy
 
 ```bash
-# The shared Zirr project already has the zirr core. Apply supabase/migrations/20261129100000_invoicing.sql in the
+# The shared Zirr project already has the zirr core. Apply supabase/migrations/2026*_invoic*.sql, oldest first, in the
 # SQL editor and record it in zirr.migrations (product 'invoice'); expose the `invoice` schema under Data API.
 supabase link --project-ref <ref>
 supabase secrets set ANTHROPIC_API_KEY=... ZIRR_AGENT_MODEL=claude-opus-5-5
@@ -27,7 +27,7 @@ supabase functions deploy invoice-agent
 
 ## JoFotara: what the code follows
 
-Checked on 2026-11-28 against the ISTD developer guide v1.5 as summarised by
+Checked on 2026-11-28, and again on 2026-12-02, against the ISTD developer guide v1.5 as summarised by
 [Qoyod's developer notes](https://www.qoyod.com/en/learn/jofotara-api-endpoint/) and the open-source
 [JoFotara PHP SDK](https://packagist.org/packages/jafar-albadarneh/jofotara). The official guide itself (Arabic PDF
 from the ISTD portal) should be read once more before the first live invoice.
@@ -41,7 +41,13 @@ from the ISTD portal) should be read once more before the first live invoice.
 - InvoiceTypeCode `388` (`381` for a credit), with `name` = trade type, payment (1 cash, 2 receivable) and family
   (2 general sales tax): `012` or `022`. Income invoices (no GST) and special sales tax are not in the MVP.
 - The invoice UUID is made once and reused on every retry, so a resend cannot clear an invoice twice.
-- Credit invoices carry a `BillingReference` to the original number, UUID and total, and the reason.
+- Credit invoices carry a `BillingReference` to the original number, UUID and total, and the reason. They keep the
+  original's customer and cash/receivable type (the database refuses a change), and each line must be one of the
+  original's lines at the same price, never a larger quantity (`problems` in `ubl.ts`).
+- Tax categories: `S` general sales tax at its rate, `Z` exempt (معفى), `O` zero-rated; both last two at rate 0.
+- A cash invoice of JOD 10,000 or more needs the customer. The ISTD text says "above 10,000"; asking at exactly
+  10,000 is the safe side.
+- `ALREADY_SUBMITTED` returns the original QR code. If none comes back, the invoice still shows as cleared.
 - Amount attributes use `currencyID="JO"`, as in the ISTD samples (`CURRENCY_ATTR` in `ubl.ts`).
 
 **No sandbox.** ISTD offers no test environment. Without stored keys, `invoice-jofotara-submit` checks the invoice and marks

@@ -78,9 +78,16 @@ serve(async (req) => {
 
   const data = JSON.stringify({ company: company.data, customers: customers.data, items: items.data, recent_invoices: invoices.data });
   const messages = history
-    .filter((m: { role?: string; content?: unknown }) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+    // An empty turn (an answer that was only a draft) is refused by the API, so it is left out.
+    .filter(
+      (m: { role?: string; content?: unknown }) =>
+        (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim() !== '',
+    )
     .slice(-20)
     .map((m: { role: 'user' | 'assistant'; content: string }) => ({ role: m.role, content: m.content.slice(0, 4000) }));
+  // The conversation sent to the model starts with the person's words.
+  while (messages.length && messages[0].role === 'assistant') messages.shift();
+  if (messages.length === 0) return json({ error: 'company_id and messages are required' }, 400);
 
   const client = new Anthropic();
   const response = await client.beta.messages.create({

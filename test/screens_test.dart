@@ -51,12 +51,23 @@ class _Auth implements AuthService {
 const _company = Company(id: 'c1', name: 'Al Noor Medical Group', taxNumber: '123456789', incomeSource: '4', jofotaraLinked: true);
 
 class _Companies implements CompanyRepository {
+  _Companies({this.fresh = false});
+
+  /// True for someone who has not set up Zirr Invoice yet but runs other Zirr products.
+  final bool fresh;
+
   @override
-  Future<Company?> current() async => _company;
+  Future<Company?> current() async => fresh ? null : _company;
   @override
   Future<Company> create({required String name, required String taxNumber, required String incomeSource, String? phone, String? address}) async => _company;
   @override
   Future<Company> update(Company company) async => company;
+  @override
+  Future<List<OtherCompany>> others() async => fresh
+      ? const [OtherCompany(id: 'o1', name: 'مجموعة النور الطبية'), OtherCompany(id: 'o2', name: 'Al Noor Pharmacies', taxNumber: '123456789')]
+      : const [];
+  @override
+  Future<Company> addTo(String companyId, {required String incomeSource, String? taxNumber}) async => _company;
   @override
   Future<void> linkJoFotara(String companyId, {required String clientId, required String secretKey}) async {}
   @override
@@ -149,14 +160,20 @@ Future<void> _snap(WidgetTester tester, String name) async {
   });
 }
 
-Future<void> _start(WidgetTester tester, Size size, String locale, Brightness brightness) async {
+Future<void> _start(WidgetTester tester, Size size, String locale, Brightness brightness, {bool fresh = false}) async {
   Get.reset();
   tester.view
     ..physicalSize = size * 2
     ..devicePixelRatio = 2
     ..platformDispatcher.platformBrightnessTestValue = brightness;
   addTearDown(tester.view.reset);
-  final binding = AppBinding(auth: _Auth(), company: _Companies(), catalog: _Catalog(), invoices: _Invoices(), agent: _Agent());
+  final binding = AppBinding(
+    auth: _Auth(),
+    company: _Companies(fresh: fresh),
+    catalog: _Catalog(),
+    invoices: _Invoices(),
+    agent: _Agent(),
+  );
   await tester.pumpWidget(
     RepaintBoundary(
       key: const Key('screen'),
@@ -229,6 +246,22 @@ void main() {
         shellIndex.value = 4;
         await _settle(tester);
         await _snap(tester, '$device-$locale-7-agent');
+
+        // A credit invoice keeps the original's customer and payment type: both are locked.
+        unawaited(Get.to<void>(() => InvoiceEditorPage(creditFor: _invoices[2])));
+        await _settle(tester);
+        await _snap(tester, '$device-$locale-8-credit');
+        Get.back<void>();
+        await _settle(tester);
+        Get.reset();
+      });
+
+      testWidgets('$device $locale: set-up offers the companies already on Zirr', (tester) async {
+        await _start(tester, size, locale, brightness, fresh: true);
+        expect(find.byKey(const Key('add-to-existing')), findsOneWidget);
+        // The first company has no tax number yet, so it is asked for.
+        expect(find.byKey(const Key('existing-tax-number')), findsOneWidget);
+        await _snap(tester, '$device-$locale-0-setup');
         Get.reset();
       });
     }
