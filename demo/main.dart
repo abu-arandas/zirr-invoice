@@ -275,7 +275,8 @@ class _DemoInvoices implements InvoicesRepository {
 }
 
 /// Answers the way the real agent does for the demo's three suggested questions: why the last invoice was rejected,
-/// this month's sales tax, and a drafted invoice for consulting hours.
+/// this month's sales tax, and a drafted invoice for consulting hours. Anything else gets a plain note that the demo
+/// only answers those three.
 class _DemoAgent implements AgentService {
   @override
   Future<AgentMessage> ask(String companyId, List<AgentMessage> history, {required String locale}) async {
@@ -295,6 +296,14 @@ class _DemoAgent implements AgentService {
       return AgentMessage(
         fromUser: false,
         text: ar ? 'رفضت جوفوترة الفاتورة INV-000007 لمؤسسة المثال التجارية لأن رقم هوية المشتري غير صحيح. صحّح الرقم في بطاقة العميل، ثم أرسلها من جديد.' : 'JoFotara rejected INV-000007 for مؤسسة المثال التجارية because the buyer’s ID number is wrong. Fix the number on the customer, then send it again.',
+      );
+    }
+    if (!RegExp('ضريب|مبيعات|tax|sales', caseSensitive: false).hasMatch(asked)) {
+      return AgentMessage(
+        fromUser: false,
+        text: ar
+            ? 'هذه نسخة تجريبية تجيب فقط على الأسئلة الثلاثة المقترحة. في النسخة الحقيقية يقرأ مساعد زِرّ بيانات شركتك ويجيب على أي سؤال عنها.'
+            : 'This demo only answers the three suggested questions. In the real app, Zirr Agent reads your company’s data and answers any question about it.',
       );
     }
     final cleared = _invoices.where((i) => i.status == InvoiceStatus.cleared && !i.isCredit);
