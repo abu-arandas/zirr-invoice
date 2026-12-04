@@ -306,14 +306,17 @@ class _DemoAgent implements AgentService {
             : 'This demo only answers the three suggested questions. In the real app, Zirr Agent reads your company’s data and answers any question about it.',
       );
     }
-    final cleared = _invoices.where((i) => i.status == InvoiceStatus.cleared && !i.isCredit);
-    final total = cleared.fold<double>(0, (s, i) => s + i.total);
-    final tax = cleared.fold<double>(0, (s, i) => s + i.taxTotal);
+    // Same figures as the dashboard: this month's cleared invoices, credits taken off.
+    final now = DateTime.now();
+    final month = _invoices.where((i) => i.status == InvoiceStatus.cleared && i.issueDate.year == now.year && i.issueDate.month == now.month);
+    final count = month.where((i) => !i.isCredit).length;
+    final total = month.fold<double>(0, (s, i) => s + (i.isCredit ? -i.total : i.total));
+    final tax = month.fold<double>(0, (s, i) => s + (i.isCredit ? -i.taxTotal : i.taxTotal));
     return AgentMessage(
       fromUser: false,
       text: ar
-          ? 'هذا الشهر قبلت جوفوترة ${cleared.length} فواتير بمجموع ${total.toStringAsFixed(3)} دينار، منها ${tax.toStringAsFixed(3)} دينار ضريبة مبيعات.'
-          : 'This month JoFotara cleared ${cleared.length} invoices, ${total.toStringAsFixed(3)} JOD in total, of which ${tax.toStringAsFixed(3)} JOD is sales tax.',
+          ? 'هذا الشهر قبلت جوفوترة $count فواتير بمجموع ${total.toStringAsFixed(3)} دينار، منها ${tax.toStringAsFixed(3)} دينار ضريبة مبيعات.'
+          : 'This month JoFotara cleared $count invoices, ${total.toStringAsFixed(3)} JOD in total, of which ${tax.toStringAsFixed(3)} JOD is sales tax.',
     );
   }
 }
