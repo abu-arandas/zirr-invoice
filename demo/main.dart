@@ -152,7 +152,7 @@ Invoice _make({
   String? message,
 }) {
   final t = Totals.of(lines);
-  final when = DateTime.now().subtract(Duration(days: daysAgo));
+  final when = _daysAgo(daysAgo);
   return Invoice(
     id: 'v$n',
     number: '${credit ? 'CRN' : 'INV'}-${n.toString().padLeft(6, '0')}',
@@ -173,6 +173,15 @@ Invoice _make({
     message: message,
     lines: lines,
   );
+}
+
+/// [days] (0 to 3) days before now. The dashboard and Zirr Agent count only this month's invoices, so in a month's
+/// first four days the demo invoices are spread over the part of the month gone so far, in the same order, instead
+/// of falling into last month and leaving the dashboard empty.
+DateTime _daysAgo(int days) {
+  final now = DateTime.now();
+  final room = now.difference(DateTime(now.year, now.month));
+  return now.subtract(room > const Duration(days: 4) ? Duration(days: days) : room * (days / 4));
 }
 
 InvoiceLine _line(Item item, double quantity, {double discount = 0}) => InvoiceLine(
