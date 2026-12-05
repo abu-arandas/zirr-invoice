@@ -138,7 +138,8 @@ class _Bubble extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SelectableText(message.text),
+              // The bubble's own on-colour: with the fidelity scheme the person's bubble is a deep denim.
+              SelectableText(message.text, style: TextStyle(color: mine ? scheme.onPrimaryContainer : scheme.onSurface)),
               if (draft != null) ...[
                 const SizedBox(height: 8),
                 FilledButton.tonalIcon(
