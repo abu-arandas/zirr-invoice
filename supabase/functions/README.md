@@ -63,3 +63,8 @@ Uses the Claude API through `@anthropic-ai/sdk`, model `claude-opus-5-5` at low 
 `ZIRR_AGENT_MODEL` to change it (for example `claude-haiku-5-5`, about forty times cheaper per token, if answers
 hold up). It reads only what the caller can see (row-level security), never saves or sends, and returns drafts for
 the person to review. Without `ANTHROPIC_API_KEY` it answers 503 and the app says the agent is not switched on.
+
+Every request counts against a daily allowance before Claude is asked: 30 per person and 100 per company in 24
+hours, across all Zirr products (`zirr.agent_take` in `supabase/migrations/20261205120000_zirr_agent_usage.sql`,
+called with the caller's own sign-in through `_shared/agent_limit.ts`). Past it the function answers 429 with a
+message in the app's language, and the app shows it.

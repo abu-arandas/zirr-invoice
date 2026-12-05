@@ -8,6 +8,7 @@
 // Needs the ANTHROPIC_API_KEY secret; ZIRR_AGENT_MODEL changes the model (supabase/functions/README.md).
 import Anthropic from 'npm:@anthropic-ai/sdk@1.14.0';
 
+import { takeAgentRequest } from '../_shared/agent_limit.ts';
 import { json, serve, userClient } from '../_shared/http.ts';
 
 const MODEL = Deno.env.get('ZIRR_AGENT_MODEL') ?? 'claude-opus-5-5';
@@ -88,6 +89,10 @@ serve(async (req) => {
   // The conversation sent to the model starts with the person's words.
   while (messages.length && messages[0].role === 'assistant') messages.shift();
   if (messages.length === 0) return json({ error: 'company_id and messages are required' }, 400);
+
+  // Counted against the person's and the company's daily allowance before Claude is asked.
+  const refused = await takeAgentRequest(db, companyId, 'invoice', body.locale);
+  if (refused) return json({ error: refused.error }, refused.status);
 
   const client = new Anthropic();
   const response = await client.beta.messages.create({
