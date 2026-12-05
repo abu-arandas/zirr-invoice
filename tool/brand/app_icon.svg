@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <title>Zirr</title>
+  <rect width="120" height="120" fill="#2B4C8C"/>
+  <g transform="translate(20.4 20.4) scale(.66)">
+    <circle cx="60" cy="60" r="52" fill="#F7F5F0"/>
+    <circle cx="60" cy="60" r="43" fill="none" stroke="#2B4C8C" stroke-opacity=".25" stroke-width="3"/>
+    <rect x="38" y="38" width="19" height="19" rx="6" fill="#2B4C8C"/>
+    <rect x="63" y="38" width="19" height="19" rx="6" fill="#EE7B30"/>
+    <rect x="38" y="63" width="19" height="19" rx="6" fill="#2B4C8C"/>
+    <rect x="63" y="63" width="19" height="19" rx="6" fill="#2B4C8C"/>
+  </g>
+</svg>
