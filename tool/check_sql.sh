@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Builds a throwaway database from the migrations and runs every test in supabase/tests. Each test raises on failure.
 # Needs psql and a Postgres 15+ it may create databases on: set PGHOST, PGPORT and PGUSER as usual.
+# Runs the same on Linux and on Windows in Git Bash: the tests write nothing to /dev/null, and psql reads the SQL as UTF-8.
 set -euo pipefail
+export PGCLIENTENCODING=UTF8
 cd "$(dirname "$0")/.."
 db="invoice_check_$$"
 psql -q -v ON_ERROR_STOP=1 -d postgres -c "create database $db" >/dev/null
