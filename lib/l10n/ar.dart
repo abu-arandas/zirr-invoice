@@ -237,5 +237,10 @@ const ar = <String, String>{
   'Draft an invoice for 3 consulting hours': 'جهّز فاتورة لثلاث ساعات استشارة',
   'Zirr Agent could not answer. Try again.': 'لم يستطع مساعد زِرّ الرد. حاول مرة أخرى.',
   'Zirr Agent is not switched on for this workspace yet.': 'مساعد زِرّ غير مفعّل بعد في هذه المساحة.',
+  // Loading: skeletons, pages that download when first opened, and Zirr Agent writing its reply.
+  'Loading': 'جارٍ التحميل',
+  'This page did not load. Check the connection and try again.': 'لم تُحمَّل هذه الصفحة. تحقّق من الاتصال وحاول مرة أخرى.',
+  'Zirr Agent is writing': 'مساعد زِرّ يكتب الرد',
+  'Try again': 'حاول مرة أخرى',
   'العربية': 'English',
 };

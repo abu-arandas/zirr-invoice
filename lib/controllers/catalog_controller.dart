@@ -20,6 +20,13 @@ class CatalogController extends GetxController {
   final busy = false.obs;
   final error = RxnString();
 
+  /// False until the first load is over (or failed): the pages show their skeletons until then.
+  final loaded = false.obs;
+
+  /// Counts saves and removals, so a load that was already on its way when one happened fetches again rather than
+  /// putting back the older lists.
+  int _edits = 0;
+
   @override
   void onInit() {
     super.onInit();
@@ -28,12 +35,20 @@ class CatalogController extends GetxController {
 
   Customer? customer(String? id) => id == null ? null : customers.firstWhereOrNull((c) => c.id == id);
 
-  Future<void> load() => guarded(busy, error, () async {
-    final id = _company.id;
-    final results = await Future.wait([_repo.customers(id), _repo.items(id)]);
-    customers.assignAll(results[0] as List<Customer>);
-    items.assignAll(results[1] as List<Item>);
-  });
+  Future<void> load() async {
+    await guarded(busy, error, () async {
+      final id = _company.id;
+      List<Object> results;
+      int edits;
+      do {
+        edits = _edits;
+        results = await Future.wait([_repo.customers(id), _repo.items(id)]);
+      } while (edits != _edits);
+      customers.assignAll(results[0] as List<Customer>);
+      items.assignAll(results[1] as List<Item>);
+    });
+    loaded.value = true;
+  }
 
   Future<Customer?> saveCustomer(Customer customer) async {
     Customer? saved;
@@ -46,6 +61,7 @@ class CatalogController extends GetxController {
 
   Future<bool> removeCustomer(Customer customer) => guarded(busy, error, () async {
     await _repo.removeCustomer(customer.id);
+    _edits++;
     customers.removeWhere((c) => c.id == customer.id);
   });
 
@@ -56,11 +72,13 @@ class CatalogController extends GetxController {
 
   Future<bool> removeItem(Item item) => guarded(busy, error, () async {
     await _repo.removeItem(item.id);
+    _edits++;
     items.removeWhere((i) => i.id == item.id);
   });
 
   /// Replaces the row with [saved]'s id, or adds it, keeping the list in name order.
   void _put<T>(RxList<T> list, T saved, String Function(T) id, String Function(T) name) {
+    _edits++;
     final i = list.indexWhere((x) => id(x) == id(saved));
     if (i >= 0) {
       list[i] = saved;

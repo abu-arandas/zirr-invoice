@@ -13,6 +13,7 @@ import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zirr_invoice/app.dart';
 import 'package:zirr_invoice/bindings/app_binding.dart';
+import 'package:zirr_invoice/controllers/agent_controller.dart';
 import 'package:zirr_invoice/controllers/invoices_controller.dart';
 import 'package:zirr_invoice/controllers/session_controller.dart';
 import 'package:zirr_invoice/models/agent_message.dart';
@@ -25,6 +26,7 @@ import 'package:zirr_invoice/services/auth_service.dart';
 import 'package:zirr_invoice/services/catalog_repository.dart';
 import 'package:zirr_invoice/services/company_repository.dart';
 import 'package:zirr_invoice/services/invoices_repository.dart';
+import 'package:zirr_invoice/views/company/company_setup_page.dart' deferred as warm;
 import 'package:zirr_invoice/views/invoices/invoice_detail_page.dart';
 import 'package:zirr_invoice/views/invoices/invoice_editor_page.dart';
 import 'package:zirr_invoice/views/shell/shell_page.dart';
@@ -143,7 +145,8 @@ class _Invoices implements InvoicesRepository {
 
 class _Agent implements AgentService {
   @override
-  Future<AgentMessage> ask(String companyId, List<AgentMessage> history, {required String locale}) async => const AgentMessage(fromUser: false, text: 'ok');
+  Stream<AgentChunk> reply(String companyId, List<AgentMessage> history, {required String locale}) =>
+      Stream.fromIterable(const [AgentChunk('o'), AgentChunk('k')]);
 }
 
 const _sizes = {'phone': Size(390, 844), 'tablet': Size(820, 1180), 'desktop': Size(1440, 900)};
@@ -183,14 +186,23 @@ Future<void> _start(WidgetTester tester, Size size, String locale, Brightness br
   await tester.pump();
   final session = Get.find<SessionController>();
   if (session.locale.value.languageCode != locale) session.toggleLanguage();
+  await _settle(tester);
+}
+
+Future<void> _settle(WidgetTester tester) async {
+  // Deferred pages (widgets/deferred.dart) finish loading on the real event loop, which the fake clock does not turn.
+  for (var i = 0; i < 3; i++) {
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+  }
   await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
 }
 
-Future<void> _settle(WidgetTester tester) =>
-    tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
-
 void main() {
   setUpAll(() async {
+    // The VM loads every deferred library at the first `loadLibrary` and hands later ones that first future. Made here,
+    // outside any test's fake clock, it can still answer the pages a later test opens.
+    await warm.loadLibrary();
     final font = FontLoader('Rubik')..addFont(rootBundle.load('assets/fonts/Rubik.ttf'));
     await font.load();
     // Icons come from the SDK's own font file, which flutter test does not bundle.
@@ -245,6 +257,10 @@ void main() {
 
         shellIndex.value = 4;
         await _settle(tester);
+        // The reply streams in piece by piece and lands as one message.
+        await Get.find<AgentController>().ask('What is due this month?');
+        await _settle(tester);
+        expect(find.text('ok'), findsOneWidget);
         await _snap(tester, '$device-$locale-7-agent');
 
         // A credit invoice keeps the original's customer and payment type: both are locked.
@@ -258,6 +274,7 @@ void main() {
 
       testWidgets('$device $locale: set-up offers the companies already on Zirr', (tester) async {
         await _start(tester, size, locale, brightness, fresh: true);
+        expect(find.byType(warm.CompanySetupPage), findsOneWidget);
         expect(find.byKey(const Key('add-to-existing')), findsOneWidget);
         // The first company has no tax number yet, so it is asked for.
         expect(find.byKey(const Key('existing-tax-number')), findsOneWidget);

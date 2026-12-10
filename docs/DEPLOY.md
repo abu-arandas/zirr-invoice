@@ -8,6 +8,10 @@ Every build takes the Supabase keys with `--dart-define`. A build without them s
 flutter build web --release --wasm --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
 ```
 
+The signed-in pages are deferred (ARCHITECTURE.md, rule 11): the build writes `main.dart.js_*.part.js` files next to
+`main.dart.js`, which a browser on the JavaScript build fetches as the pages are opened. Keep them with the rest of
+`build/web`, and do not add `--web-content-hash` (Flutter refuses it with deferred imports).
+
 Serve `build/web` from any static host (Vercel, Netlify, Cloudflare Pages, nginx). Send every unknown path to
 `index.html` so links to app pages open. In Supabase, set **Authentication → URL configuration → Site URL** to the
 web address.

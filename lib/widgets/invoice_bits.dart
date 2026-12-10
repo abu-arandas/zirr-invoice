@@ -1,9 +1,11 @@
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../config/breakpoints.dart';
 import '../config/theme.dart';
 import '../models/invoice.dart';
 import '../models/money.dart';
+import 'skeleton.dart';
 
 /// An invoice's status as a small coloured pill: grey draft, amber ready, green cleared, red rejected.
 class StatusPill extends StatelessWidget {
@@ -111,6 +113,35 @@ class Panel extends StatelessWidget {
         shape: AppTheme.shape(20, side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6))),
       ),
       child: Padding(padding: padding, child: child),
+    );
+  }
+}
+
+/// A list's skeleton while its first page loads: [count] rows shaped like the cards that will replace them.
+class LoadingRows extends StatelessWidget {
+  const LoadingRows({this.count = 6, this.contained = true, super.key});
+
+  final int count;
+
+  /// Whether each row sits in its own [GridContainer]; false inside one already.
+  final bool contained;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = Card(
+      elevation: 0,
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      shape: AppTheme.shape(16),
+      child: const BoneTile(trailing: true),
+    );
+    return Skeleton(
+      child: Column(
+        children: [
+          for (var i = 0; i < count; i++)
+            if (contained) GridContainer(child: card) else card,
+        ],
+      ),
     );
   }
 }

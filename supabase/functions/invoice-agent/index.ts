@@ -1,4 +1,10 @@
-// POST { company_id, locale, messages: [{ role: 'user' | 'assistant', content }] } -> { reply, draft? }
+// POST { company_id, locale, messages: [{ role: 'user' | 'assistant', content }], stream? } -> { reply, draft? }
+//
+// With `stream: true` the reply comes as server-sent events while Claude writes it, so the app shows the first words
+// in about a second instead of after the whole answer: `data: {"text": "..."}` for each piece, `{"reset": true}` when
+// what came so far is to be dropped (a fallback model takes over), `{"replace": "..."}` for a refusal or a reply that
+// is only a draft, `{"draft": {...}}` once the answer is complete, and `{"error": "..."}` if it breaks off. Errors
+// before the reply starts are the usual JSON with a status.
 //
 // Zirr Agent inside Zirr Invoice. It answers questions about the company's invoices (why one was rejected, what is
 // due, how JoFotara works) and drafts new invoices from plain words ("invoice Al Amal for 3 consulting hours").
@@ -9,7 +15,7 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@1.14.0';
 
 import { takeAgentRequest } from '../_shared/agent_limit.ts';
-import { json, serve, userClient } from '../_shared/http.ts';
+import { cors, json, serve, userClient } from '../_shared/http.ts';
 
 const MODEL = Deno.env.get('ZIRR_AGENT_MODEL') ?? 'claude-opus-5-5';
 
@@ -95,7 +101,7 @@ serve(async (req) => {
   if (refused) return json({ error: refused.error }, refused.status);
 
   const client = new Anthropic();
-  const response = await client.beta.messages.create({
+  const params: Anthropic.Beta.Messages.MessageCreateParamsNonStreaming = {
     model: MODEL,
     max_tokens: 4000,
     // Server-side fallback (another model answers a request the safety checks decline) exists on the larger models
@@ -108,17 +114,58 @@ serve(async (req) => {
     ],
     tools: [DRAFT_TOOL],
     messages,
-  });
+  };
+  const refusal = body.locale === 'ar' ? 'لا أستطيع المساعدة في هذا الطلب.' : "I can't help with that request.";
+  // A reply cut at max_tokens says so, and its draft (possibly half written) is dropped.
+  const cut = body.locale === 'ar' ? '\n\n(انقطع الرد لطوله. اطلب جزءاً أصغر.)' : '\n\n(The reply was cut short. Ask for a smaller part.)';
+  const draftOnly = body.locale === 'ar' ? 'جهّزت مسودة الفاتورة. راجعها ثم احفظها.' : 'Here is the draft. Review it, then save it.';
+  const answer = (message: Anthropic.Beta.Messages.BetaMessage) => {
+    let reply = '';
+    let draft: unknown = null;
+    for (const block of message.content) {
+      if (block.type === 'text') reply += block.text;
+      if (block.type === 'tool_use' && block.name === 'draft_invoice') draft = block.input;
+    }
+    return { reply: reply.trim(), draft };
+  };
 
-  if (response.stop_reason === 'refusal') {
-    return json({ reply: body.locale === 'ar' ? 'لا أستطيع المساعدة في هذا الطلب.' : "I can't help with that request." });
+  if (body.stream === true) {
+    const stream = client.beta.messages.stream(params);
+    const encoder = new TextEncoder();
+    const events = new ReadableStream<Uint8Array>({
+      async start(out) {
+        const send = (event: Record<string, unknown>) => out.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+        try {
+          for await (const event of stream) {
+            if (event.type === 'content_block_start' && event.content_block.type === 'fallback') send({ reset: true });
+            if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') send({ text: event.delta.text });
+          }
+          const final = await stream.finalMessage();
+          if (final.stop_reason === 'refusal') {
+            send({ replace: refusal });
+          } else if (final.stop_reason === 'max_tokens') {
+            send({ text: cut });
+          } else {
+            const { reply, draft } = answer(final);
+            if (!reply && draft) send({ replace: draftOnly });
+            if (draft) send({ draft });
+          }
+        } catch (e) {
+          console.error(e);
+          send({ error: 'Zirr Agent could not answer. Try again.' });
+        }
+        out.close();
+      },
+      cancel() {
+        stream.abort();
+      },
+    });
+    return new Response(events, { headers: { ...cors, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' } });
   }
-  let reply = '';
-  let draft: unknown = null;
-  for (const block of response.content) {
-    if (block.type === 'text') reply += block.text;
-    if (block.type === 'tool_use' && block.name === 'draft_invoice') draft = block.input;
-  }
-  if (!reply && draft) reply = body.locale === 'ar' ? 'جهّزت مسودة الفاتورة. راجعها ثم احفظها.' : 'Here is the draft. Review it, then save it.';
-  return json({ reply: reply.trim(), draft });
+
+  const response = await client.beta.messages.create(params);
+  if (response.stop_reason === 'refusal') return json({ reply: refusal });
+  if (response.stop_reason === 'max_tokens') return json({ reply: answer(response).reply + cut, draft: null });
+  const { reply, draft } = answer(response);
+  return json({ reply: reply || (draft ? draftOnly : ''), draft });
 });

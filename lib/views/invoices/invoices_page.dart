@@ -58,11 +58,8 @@ class InvoicesPage extends StatelessWidget {
               final shown = invoices.shown;
               if (shown.isEmpty) {
                 return SliverToBoxAdapter(
-                  child: invoices.busy.value
-                      ? const Padding(
-                          padding: EdgeInsets.all(32),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
+                  child: !invoices.loaded.value
+                      ? const LoadingRows()
                       : const EmptyState(icon: Icons.receipt_long, title: 'No invoices here', message: 'New invoices show up here as soon as you save them.'),
                 );
               }

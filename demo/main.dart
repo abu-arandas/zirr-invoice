@@ -287,9 +287,20 @@ class _DemoInvoices implements InvoicesRepository {
 /// this month's sales tax, and a drafted invoice for consulting hours. Anything else gets a plain note that the demo
 /// only answers those three.
 class _DemoAgent implements AgentService {
+  /// Writes the answer a few words at a time, the way the real agent streams it, then hands over any draft.
   @override
-  Future<AgentMessage> ask(String companyId, List<AgentMessage> history, {required String locale}) async {
-    await _wait(1600);
+  Stream<AgentChunk> reply(String companyId, List<AgentMessage> history, {required String locale}) async* {
+    final answer = await _answer(history, locale: locale);
+    final words = answer.text.split(' ');
+    for (var i = 0; i < words.length; i++) {
+      await _wait(45);
+      yield AgentChunk(i == 0 ? words[i] : ' ${words[i]}');
+    }
+    if (answer.draft case final draft?) yield AgentChunk('', draft: draft);
+  }
+
+  Future<AgentMessage> _answer(List<AgentMessage> history, {required String locale}) async {
+    await _wait(900);
     final ar = locale.startsWith('ar');
     final asked = history.lastWhere((m) => m.fromUser, orElse: () => const AgentMessage(fromUser: true, text: '')).text;
     if (RegExp('جهّز|جهز|اعمل|draft|make', caseSensitive: false).hasMatch(asked)) {
