@@ -25,6 +25,10 @@ class CompanyController extends GetxController {
   final error = RxnString();
   Worker? _signIns;
 
+  /// The person whose company was last looked up. Until it is the one signed in, the app does not know yet whether
+  /// they have a company, so it shows neither the set-up nor the app.
+  final checkedFor = RxnString();
+
   String get id => company.value!.id;
 
   @override
@@ -48,10 +52,12 @@ class CompanyController extends GetxController {
       return;
     }
     loading.value = true;
+    final user = _session.userId.value;
     await guarded(busy, error, () async {
       company.value = await _repo.current();
       others.assignAll(company.value == null ? await _repo.others() : const <OtherCompany>[]);
     });
+    checkedFor.value = user;
     loading.value = false;
   }
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -64,23 +65,18 @@ class _AgentPageState extends State<AgentPage> {
                 ),
               );
             }
+            final thinking = _agent.thinking;
             return ListView.builder(
               reverse: true,
               padding: const EdgeInsets.symmetric(vertical: 16),
-              itemCount: messages.length + (_agent.busy.value ? 1 : 0),
+              itemCount: messages.length + (thinking ? 1 : 0),
               itemBuilder: (context, i) {
-                if (_agent.busy.value && i == 0) {
-                  return const GridContainer(
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()),
-                    ),
-                  );
-                }
-                final m = messages[messages.length - 1 - (i - (_agent.busy.value ? 1 : 0))];
+                if (thinking && i == 0) return const GridContainer(child: _Thinking());
+                final index = messages.length - 1 - (i - (thinking ? 1 : 0));
+                // Keyed by place, not by text: a reply that grows as it streams in keeps its bubble.
                 return Appear(
-                  key: ValueKey(m),
-                  child: GridContainer(child: _Bubble(message: m)),
+                  key: ValueKey(index),
+                  child: GridContainer(child: _Bubble(message: messages[index])),
                 );
               },
             );
@@ -153,5 +149,74 @@ class _Bubble extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Three dots that rise in turn while Zirr Agent works out its answer, before the first words arrive.
+class _Thinking extends StatefulWidget {
+  const _Thinking();
+
+  @override
+  State<_Thinking> createState() => _ThinkingState();
+}
+
+class _ThinkingState extends State<_Thinking> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (reduceMotion(context)) {
+      _c.stop();
+    } else if (!_c.isAnimating) {
+      _c.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Semantics(
+        label: 'Zirr Agent is writing'.tr,
+        liveRegion: true,
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: ShapeDecoration(color: scheme.surfaceContainerHigh, shape: AppTheme.shape(18)),
+          child: AnimatedBuilder(
+            animation: _c,
+            builder: (context, _) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var d = 0; d < 3; d++)
+                  Transform.translate(
+                    offset: Offset(0, -4 * _bump(_c.value - d * 0.15)),
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      decoration: BoxDecoration(color: scheme.secondary, shape: BoxShape.circle),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// A smooth rise and fall over the first half of each beat.
+  static double _bump(double t) {
+    final x = (t % 1 + 1) % 1;
+    return x < 0.5 ? math.sin(x * 2 * math.pi) : 0;
   }
 }

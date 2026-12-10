@@ -29,11 +29,13 @@ class ItemsPage extends StatelessWidget {
         onRefresh: catalog.load,
         child: Obx(() {
           final list = catalog.items;
+          final waiting = !catalog.loaded.value;
           return ListView.builder(
             padding: const EdgeInsets.only(top: 16, bottom: 96),
-            itemCount: list.isEmpty ? 2 : list.length + 1,
+            itemCount: list.isEmpty || waiting ? 2 : list.length + 1,
             itemBuilder: (context, i) {
               if (i == 0) return GridContainer(child: ErrorLine(catalog.error.value));
+              if (waiting) return const LoadingRows();
               if (list.isEmpty) {
                 return const EmptyState(icon: Icons.inventory_2, title: 'No items yet', message: 'Add the products and services you invoice most.');
               }

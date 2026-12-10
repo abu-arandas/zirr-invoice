@@ -6,7 +6,7 @@ import 'company_controller.dart';
 import 'guarded.dart';
 import 'session_controller.dart';
 
-/// A conversation with Zirr Agent, kept while the app is open.
+/// A conversation with Zirr Agent, kept while the app is open. The reply appears as Zirr Agent writes it.
 class AgentController extends GetxController {
   AgentController(this._agent, this._company, this._session);
 
@@ -18,11 +18,25 @@ class AgentController extends GetxController {
   final busy = false.obs;
   final error = RxnString();
 
+  /// Whether Zirr Agent is thinking and has not written anything yet.
+  bool get thinking => busy.value && (messages.isEmpty || messages.last.fromUser);
+
   Future<void> ask(String text) async {
     if (text.trim().isEmpty || busy.value) return;
     messages.add(AgentMessage(fromUser: true, text: text.trim()));
+    final history = messages.toList();
     await guarded(busy, error, () async {
-      messages.add(await _agent.ask(_company.id, messages.toList(), locale: _session.locale.value.languageCode));
+      var reply = '';
+      await for (final chunk in _agent.reply(_company.id, history, locale: _session.locale.value.languageCode)) {
+        reply = chunk.restart ? chunk.text : reply + chunk.text;
+        final draft = chunk.draft ?? (messages.last.fromUser ? null : messages.last.draft);
+        final message = AgentMessage(fromUser: false, text: reply, draft: draft);
+        if (messages.last.fromUser) {
+          messages.add(message);
+        } else {
+          messages.last = message;
+        }
+      }
     });
   }
 

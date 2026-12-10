@@ -20,6 +20,9 @@ class CatalogController extends GetxController {
   final busy = false.obs;
   final error = RxnString();
 
+  /// False until the first load is over (or failed): the pages show their skeletons until then.
+  final loaded = false.obs;
+
   @override
   void onInit() {
     super.onInit();
@@ -28,12 +31,15 @@ class CatalogController extends GetxController {
 
   Customer? customer(String? id) => id == null ? null : customers.firstWhereOrNull((c) => c.id == id);
 
-  Future<void> load() => guarded(busy, error, () async {
-    final id = _company.id;
-    final results = await Future.wait([_repo.customers(id), _repo.items(id)]);
-    customers.assignAll(results[0] as List<Customer>);
-    items.assignAll(results[1] as List<Item>);
-  });
+  Future<void> load() async {
+    await guarded(busy, error, () async {
+      final id = _company.id;
+      final results = await Future.wait([_repo.customers(id), _repo.items(id)]);
+      customers.assignAll(results[0] as List<Customer>);
+      items.assignAll(results[1] as List<Item>);
+    });
+    loaded.value = true;
+  }
 
   Future<Customer?> saveCustomer(Customer customer) async {
     Customer? saved;

@@ -11,13 +11,14 @@ import '../../controllers/session_controller.dart';
 import '../../services/agent_service.dart';
 import '../../services/catalog_repository.dart';
 import '../../services/invoices_repository.dart';
+import '../../widgets/deferred.dart';
 import '../../widgets/language_button.dart';
-import '../agent/agent_page.dart';
+import '../agent/agent_page.dart' deferred as agent_page;
 import '../customers/customers_page.dart';
 import '../dashboard/dashboard_page.dart';
 import '../invoices/invoices_page.dart';
-import '../items/items_page.dart';
-import '../settings/settings_page.dart';
+import '../items/items_page.dart' deferred as items_page;
+import '../settings/settings_page.dart' deferred as settings_page;
 
 /// The signed-in app: a rail on wide screens, a bottom bar on phones. The company's controllers live as long as
 /// this page, so signing out (or into another company) starts them fresh.
@@ -34,16 +35,33 @@ class _Section {
   final String label;
   final IconData icon;
   final IconData selectedIcon;
-  final Widget page;
+  final Widget Function() page;
 }
 
-const _sections = [
-  _Section('Dashboard', Icons.space_dashboard_outlined, Icons.space_dashboard, DashboardPage()),
-  _Section('Invoices', Icons.receipt_long_outlined, Icons.receipt_long, InvoicesPage()),
-  _Section('Customers', Icons.groups_outlined, Icons.groups, CustomersPage()),
-  _Section('Items', Icons.inventory_2_outlined, Icons.inventory_2, ItemsPage()),
-  _Section('Zirr Agent', Icons.auto_awesome_outlined, Icons.auto_awesome, AgentPage()),
-  _Section('Settings', Icons.settings_outlined, Icons.settings, SettingsPage()),
+// The sections a visit may never open download the first time they are opened (rule 11).
+final _sections = [
+  _Section('Dashboard', Icons.space_dashboard_outlined, Icons.space_dashboard, () => const DashboardPage()),
+  _Section('Invoices', Icons.receipt_long_outlined, Icons.receipt_long, () => const InvoicesPage()),
+  // Customers stays in: the invoice editor opens its customer form.
+  _Section('Customers', Icons.groups_outlined, Icons.groups, () => const CustomersPage()),
+  _Section(
+    'Items',
+    Icons.inventory_2_outlined,
+    Icons.inventory_2,
+    () => Deferred(name: 'items', load: items_page.loadLibrary, builder: (_) => items_page.ItemsPage()),
+  ),
+  _Section(
+    'Zirr Agent',
+    Icons.auto_awesome_outlined,
+    Icons.auto_awesome,
+    () => Deferred(name: 'agent', load: agent_page.loadLibrary, builder: (_) => agent_page.AgentPage()),
+  ),
+  _Section(
+    'Settings',
+    Icons.settings_outlined,
+    Icons.settings,
+    () => Deferred(name: 'settings', load: settings_page.loadLibrary, builder: (_) => settings_page.SettingsPage()),
+  ),
 ];
 
 /// Moves the shell to another section, from anywhere inside it (the dashboard's shortcuts, an agent draft).
@@ -85,7 +103,7 @@ class _ShellPageState extends State<ShellPage> {
       final section = _sections[index];
       final body = AnimatedSwitcher(
         duration: const Duration(milliseconds: 220),
-        child: KeyedSubtree(key: ValueKey(index), child: section.page),
+        child: KeyedSubtree(key: ValueKey(index), child: section.page()),
       );
       return Scaffold(
         appBar: AppBar(

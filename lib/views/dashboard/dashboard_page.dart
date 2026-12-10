@@ -10,6 +10,7 @@ import '../../controllers/invoices_controller.dart';
 import '../../models/invoice.dart';
 import '../../widgets/invoice_bits.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/skeleton.dart';
 import '../invoices/invoice_detail_page.dart';
 import '../invoices/invoice_editor_page.dart';
 import '../shell/shell_page.dart';
@@ -31,6 +32,8 @@ class DashboardPage extends StatelessWidget {
           GridContainer(
             child: Obx(() {
               final linked = company.company.value?.jofotaraLinked ?? false;
+              // Until the first load is over, the numbers and the list are skeletons, not zeros.
+              final waiting = !invoices.loaded.value;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -48,22 +51,27 @@ class DashboardPage extends StatelessWidget {
                       GridCol(
                         md: 6,
                         lg: 3,
-                        child: _Stat(label: 'Sales this month', delay: 1, child: Jod(invoices.salesThisMonth, strong: true)),
+                        child: _Stat(label: 'Sales this month', loading: waiting, delay: 1, child: Jod(invoices.salesThisMonth, strong: true)),
                       ),
                       GridCol(
                         md: 6,
                         lg: 3,
-                        child: _Stat(label: 'Sales tax this month', delay: 2, child: Jod(invoices.taxThisMonth, strong: true)),
+                        child: _Stat(label: 'Sales tax this month', loading: waiting, delay: 2, child: Jod(invoices.taxThisMonth, strong: true)),
                       ),
                       GridCol(
                         md: 6,
                         lg: 3,
-                        child: _Stat(label: 'Waiting to send', count: invoices.count(InvoiceStatus.ready) + invoices.count(InvoiceStatus.draft), delay: 3),
+                        child: _Stat(
+                          label: 'Waiting to send',
+                          count: invoices.count(InvoiceStatus.ready) + invoices.count(InvoiceStatus.draft),
+                          loading: waiting,
+                          delay: 3,
+                        ),
                       ),
                       GridCol(
                         md: 6,
                         lg: 3,
-                        child: _Stat(label: 'Rejected', count: invoices.count(InvoiceStatus.rejected), alert: true, delay: 4),
+                        child: _Stat(label: 'Rejected', count: invoices.count(InvoiceStatus.rejected), alert: true, loading: waiting, delay: 4),
                       ),
                     ],
                   ),
@@ -83,7 +91,9 @@ class DashboardPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   ErrorLine(invoices.error.value),
-                  if (invoices.invoices.isEmpty && !invoices.busy.value)
+                  if (waiting)
+                    const LoadingRows(count: 4, contained: false)
+                  else if (invoices.invoices.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 24),
                       child: Text(
@@ -104,9 +114,10 @@ class DashboardPage extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.delay, this.child, this.count, this.alert = false});
+  const _Stat({required this.label, required this.delay, this.child, this.count, this.alert = false, this.loading = false});
 
   final String label;
+  final bool loading;
   final Widget? child;
   final int? count;
   final bool alert;
@@ -127,7 +138,9 @@ class _Stat extends StatelessWidget {
             const SizedBox(height: 8),
             DefaultTextStyle.merge(
               style: theme.textTheme.titleLarge!.copyWith(color: hot ? theme.colorScheme.error : null),
-              child: n == null
+              child: loading
+                  ? const Skeleton(child: Bone(width: 96, height: 26))
+                  : n == null
                   ? child!
                   : PopOnChange(
                       value: n,

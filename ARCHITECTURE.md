@@ -56,7 +56,8 @@ the screens.
 6. **Every text is translated.** Write English and look it up with `.tr`; add the Arabic to `lib/l10n/ar.dart`.
    `node tool/check_arabic.mjs` fails when one is missing. Use start/end, never left/right, so Arabic mirrors.
 7. **Brand values come from `config/brand.dart`,** never from string literals in views (docs/REBRAND.md).
-8. **Long lists are built lazily** (`ListView.builder`, `SliverList.builder`).
+8. **Long lists are built lazily** (`ListView.builder`, `SliverList.builder`), and until their first load is over a
+   page shows its skeleton (`widgets/skeleton.dart`, `LoadingRows`), not a spinner or zeros.
 9. **Errors become messages.** Controllers catch failures and set an `error` the screen shows; nothing a person
    does should crash a page. What nothing caught goes to `config/errors.dart`: the developer log always, the build's
    Sentry project when it was given a `SENTRY_DSN`, and in a release build a quiet notice in place of a part of a
@@ -64,6 +65,10 @@ the screens.
 10. **CI is the bar:** `dart format`, `flutter analyze` with zero issues under the house rules in
    `analysis_options.yaml`, the layer and Arabic checks, the SQL tests, and a web build. The SQL tests prove one company cannot reach another's rows; `flutter test` and the
    Edge Function tests prove the invoice arithmetic agrees everywhere.
+11. **The first download is the sign-in page.** The signed-in app, the company set-up and the sections a visit may
+   never open are imported `deferred as` and shown through `Deferred` (`widgets/deferred.dart`), so on the web they
+   download when first opened. Do not build with `--web-content-hash`: Flutter does not support it with deferred
+   imports.
 
 ## Tenancy
 

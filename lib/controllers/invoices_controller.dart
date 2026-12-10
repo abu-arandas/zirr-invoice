@@ -19,6 +19,9 @@ class InvoicesController extends GetxController {
   final busy = false.obs;
   final error = RxnString();
 
+  /// False until the first load is over (or failed): the pages show their skeletons until then.
+  final loaded = false.obs;
+
   /// The invoice open on the detail page, with its lines.
   final current = Rxn<Invoice>();
 
@@ -47,7 +50,10 @@ class InvoicesController extends GetxController {
 
   int count(InvoiceStatus status) => invoices.where((i) => i.status == status).length;
 
-  Future<void> load() => guarded(busy, error, () async => invoices.assignAll(await _repo.list(_company.id)));
+  Future<void> load() async {
+    await guarded(busy, error, () async => invoices.assignAll(await _repo.list(_company.id)));
+    loaded.value = true;
+  }
 
   Future<void> open(String id) async {
     problems.clear();
