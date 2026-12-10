@@ -116,6 +116,8 @@ serve(async (req) => {
     messages,
   };
   const refusal = body.locale === 'ar' ? 'لا أستطيع المساعدة في هذا الطلب.' : "I can't help with that request.";
+  // A reply cut at max_tokens says so, and its draft (possibly half written) is dropped.
+  const cut = body.locale === 'ar' ? '\n\n(انقطع الرد لطوله. اطلب جزءاً أصغر.)' : '\n\n(The reply was cut short. Ask for a smaller part.)';
   const draftOnly = body.locale === 'ar' ? 'جهّزت مسودة الفاتورة. راجعها ثم احفظها.' : 'Here is the draft. Review it, then save it.';
   const answer = (message: Anthropic.Beta.Messages.BetaMessage) => {
     let reply = '';
@@ -141,6 +143,8 @@ serve(async (req) => {
           const final = await stream.finalMessage();
           if (final.stop_reason === 'refusal') {
             send({ replace: refusal });
+          } else if (final.stop_reason === 'max_tokens') {
+            send({ text: cut });
           } else {
             const { reply, draft } = answer(final);
             if (!reply && draft) send({ replace: draftOnly });
@@ -161,6 +165,7 @@ serve(async (req) => {
 
   const response = await client.beta.messages.create(params);
   if (response.stop_reason === 'refusal') return json({ reply: refusal });
+  if (response.stop_reason === 'max_tokens') return json({ reply: answer(response).reply + cut, draft: null });
   const { reply, draft } = answer(response);
   return json({ reply: reply || (draft ? draftOnly : ''), draft });
 });
