@@ -8,17 +8,17 @@ insert into auth.users (id) values ('33333333-3333-3333-3333-333333333333'), ('4
 set role authenticated;
 set request.jwt.sub = '44444444-4444-4444-4444-444444444444';
 select id from invoice.create_company('Dana Supplies', '777777777', '1') \gset d_
-select set_config('test.d_id', :'d_id', false) \g /dev/null
+select set_config('test.d_id', :'d_id', false) \gset ignore_
 insert into invoice.customers (company_id, name) values (:'d_id', 'Dana customer') returning id as cust \gset d_
-select set_config('test.d_cust', :'d_cust', false) \g /dev/null
+select set_config('test.d_cust', :'d_cust', false) \gset ignore_
 select invoice.save_invoice(null, :'d_id', '{"payment": "cash"}', '[{"description": "Paper", "quantity": 1, "unit_price": 5}]') as inv \gset d_
-select set_config('test.d_inv', :'d_inv', false) \g /dev/null
+select set_config('test.d_inv', :'d_inv', false) \gset ignore_
 
 set request.jwt.sub = '33333333-3333-3333-3333-333333333333';
 select id from invoice.create_company('Caro Engineering', '666666666', '1') \gset c_
-select set_config('test.c_id', :'c_id', false) \g /dev/null
+select set_config('test.c_id', :'c_id', false) \gset ignore_
 insert into invoice.customers (company_id, name) values (:'c_id', 'Caro customer') returning id as cust \gset c_
-select set_config('test.c_cust', :'c_cust', false) \g /dev/null
+select set_config('test.c_cust', :'c_cust', false) \gset ignore_
 
 do $$
 declare

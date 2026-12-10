@@ -16,7 +16,7 @@ set role authenticated;
 set request.jwt.sub = '11111111-1111-1111-1111-111111111111';
 
 select id from invoice.create_company('Ahmad Trading', '123456789', '1') \gset a_
-select set_config('test.a_id', :'a_id', false) \g /dev/null
+select set_config('test.a_id', :'a_id', false) \gset ignore_
 insert into invoice.customers (company_id, name, id_type, id_number) values (:'a_id', 'Customer One', 'TN', '987654321');
 insert into invoice.items (company_id, name, unit_price) values (:'a_id', 'Consulting hour', 50);
 insert into invoice.invoices (company_id, customer_id) select :'a_id', id from invoice.customers;
@@ -152,7 +152,7 @@ end $$;
 set request.jwt.sub = '22222222-2222-2222-2222-222222222222';
 select id as erp from zirr.create_company('Basma Retail', 'erp', tax_number => '444444444') \gset b_
 
-select set_config('test.b_erp', :'b_erp', false) \g /dev/null
+select set_config('test.b_erp', :'b_erp', false) \gset ignore_
 
 do $$
 declare
