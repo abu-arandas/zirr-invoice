@@ -31,10 +31,11 @@ class Home extends StatelessWidget {
         key: ValueKey(session.locale.value),
         child: switch ((session.recovering.value, session.signedIn)) {
           (true, true) => const NewPasswordPage(),
-          (_, true) when company.company.value != null => Deferred(name: 'shell', load: shell.loadLibrary, builder: (_) => shell.ShellPage()),
+          // Until this person's own company has been looked up, nothing of the last one shows.
           (_, true) when company.loading.value || company.checkedFor.value != session.userId.value => const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           ),
+          (_, true) when company.company.value != null => Deferred(name: 'shell', load: shell.loadLibrary, builder: (_) => shell.ShellPage()),
           (_, true) => Deferred(name: 'setup', load: setup.loadLibrary, builder: (_) => setup.CompanySetupPage()),
           _ => const SignInPage(),
         },
