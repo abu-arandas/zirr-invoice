@@ -10,6 +10,7 @@ import '../../controllers/invoices_controller.dart';
 import '../../models/invoice.dart';
 import '../../widgets/invoice_bits.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/row_cache.dart';
 import '../../widgets/skeleton.dart';
 import '../invoices/invoice_detail_page.dart';
 import '../invoices/invoice_editor_page.dart';
@@ -29,89 +30,103 @@ class DashboardPage extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.symmetric(vertical: 24),
         children: [
+          // Each figure and list watches only its own values, so a sent invoice redraws its row and the numbers it
+          // moves, not the page.
           GridContainer(
-            child: Obx(() {
-              final linked = company.company.value?.jofotaraLinked ?? false;
-              // Until the first load is over, the numbers and the list are skeletons, not zeros.
-              final waiting = !invoices.loaded.value;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Appear(child: Text(company.company.value?.name ?? '', style: theme.textTheme.headlineSmall)),
-                  const SizedBox(height: 16),
-                  if (!linked) ...[
-                    Appear(
-                      delay: AppTheme.stagger,
-                      child: _LinkBanner(onOpen: () => shellIndex.value = 5),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Appear(child: Obx(() => Text(company.company.value?.name ?? '', style: theme.textTheme.headlineSmall))),
+                const SizedBox(height: 16),
+                Obx(
+                  () => company.company.value?.jofotaraLinked ?? false
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: Appear(
+                            delay: AppTheme.stagger,
+                            child: _LinkBanner(onOpen: () => shellIndex.value = 5),
+                          ),
+                        ),
+                ),
+                GridRow(
+                  children: [
+                    GridCol(
+                      md: 6,
+                      lg: 3,
+                      child: Obx(
+                        () => _Stat(label: 'Sales this month', loading: !invoices.loaded.value, delay: 1, child: Jod(invoices.salesThisMonth, strong: true)),
+                      ),
                     ),
-                    const SizedBox(height: 16),
-                  ],
-                  GridRow(
-                    children: [
-                      GridCol(
-                        md: 6,
-                        lg: 3,
-                        child: _Stat(label: 'Sales this month', loading: waiting, delay: 1, child: Jod(invoices.salesThisMonth, strong: true)),
+                    GridCol(
+                      md: 6,
+                      lg: 3,
+                      child: Obx(
+                        () => _Stat(label: 'Sales tax this month', loading: !invoices.loaded.value, delay: 2, child: Jod(invoices.taxThisMonth, strong: true)),
                       ),
-                      GridCol(
-                        md: 6,
-                        lg: 3,
-                        child: _Stat(label: 'Sales tax this month', loading: waiting, delay: 2, child: Jod(invoices.taxThisMonth, strong: true)),
-                      ),
-                      GridCol(
-                        md: 6,
-                        lg: 3,
-                        child: _Stat(
+                    ),
+                    GridCol(
+                      md: 6,
+                      lg: 3,
+                      child: Obx(
+                        () => _Stat(
                           label: 'Waiting to send',
                           count: invoices.count(InvoiceStatus.ready) + invoices.count(InvoiceStatus.draft),
-                          loading: waiting,
+                          loading: !invoices.loaded.value,
                           delay: 3,
                         ),
                       ),
-                      GridCol(
-                        md: 6,
-                        lg: 3,
-                        child: _Stat(label: 'Rejected', count: invoices.count(InvoiceStatus.rejected), alert: true, loading: waiting, delay: 4),
+                    ),
+                    GridCol(
+                      md: 6,
+                      lg: 3,
+                      child: Obx(
+                        () => _Stat(label: 'Rejected', count: invoices.count(InvoiceStatus.rejected), alert: true, loading: !invoices.loaded.value, delay: 4),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  Row(
-                    children: [
-                      Expanded(child: Text('Latest invoices'.tr, style: theme.textTheme.titleMedium)),
-                      PressScale(
-                        child: FilledButton.icon(
-                          key: const Key('new-invoice'),
-                          onPressed: () => unawaited(Get.to<void>(() => const InvoiceEditorPage())),
-                          icon: const Icon(Icons.add),
-                          label: Text('New invoice'.tr),
-                        ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Expanded(child: Text('Latest invoices'.tr, style: theme.textTheme.titleMedium)),
+                    PressScale(
+                      child: FilledButton.icon(
+                        key: const Key('new-invoice'),
+                        onPressed: () => unawaited(Get.to<void>(() => const InvoiceEditorPage())),
+                        icon: const Icon(Icons.add),
+                        label: Text('New invoice'.tr),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  ErrorLine(invoices.error.value),
-                  if (waiting)
-                    const LoadingRows(count: 4, contained: false)
-                  else if (invoices.invoices.isEmpty)
-                    Padding(
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Obx(() => ErrorLine(invoices.error.value)),
+                Obx(() {
+                  if (!invoices.loaded.value) return const LoadingRows(count: 4, contained: false);
+                  if (invoices.invoices.isEmpty) {
+                    return Padding(
                       padding: const EdgeInsets.symmetric(vertical: 24),
                       child: Text(
                         'No invoices yet. Your first one takes a minute.'.tr,
                         textAlign: TextAlign.center,
                         style: TextStyle(color: theme.colorScheme.outline),
                       ),
-                    ),
-                  for (final invoice in invoices.invoices.take(6)) InvoiceTile(invoice: invoice),
-                ],
-              );
-            }),
+                    );
+                  }
+                  return Column(children: [for (final invoice in invoices.invoices.take(6)) _latest.of(invoice, () => InvoiceTile(invoice: invoice))]);
+                }),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 }
+
+/// The latest invoices' rows already built, by invoice.
+final _latest = RowCache<Invoice>();
 
 class _Stat extends StatelessWidget {
   const _Stat({required this.label, required this.delay, this.child, this.count, this.alert = false, this.loading = false});

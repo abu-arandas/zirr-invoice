@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zirr_invoice/app.dart';
 import 'package:zirr_invoice/bindings/app_binding.dart';
 import 'package:zirr_invoice/controllers/agent_controller.dart';
+import 'package:zirr_invoice/controllers/catalog_controller.dart';
 import 'package:zirr_invoice/controllers/invoices_controller.dart';
 import 'package:zirr_invoice/controllers/session_controller.dart';
 import 'package:zirr_invoice/models/agent_message.dart';
@@ -21,6 +22,7 @@ import 'package:zirr_invoice/models/company.dart';
 import 'package:zirr_invoice/models/customer.dart';
 import 'package:zirr_invoice/models/invoice.dart';
 import 'package:zirr_invoice/models/item.dart';
+import 'package:zirr_invoice/models/money.dart';
 import 'package:zirr_invoice/services/agent_service.dart';
 import 'package:zirr_invoice/services/auth_service.dart';
 import 'package:zirr_invoice/services/catalog_repository.dart';
@@ -283,4 +285,47 @@ void main() {
       });
     }
   }
+
+  // The rebuild pass: typing in the editor redraws the line's total and the totals, not the lines, and the list pages
+  // show their error line as soon as it is set.
+  testWidgets('typing in a line keeps every field and redraws only the sums', (tester) async {
+    await _start(tester, _sizes['desktop']!, 'en', Brightness.light);
+    unawaited(
+      Get.to<void>(
+        () => const InvoiceEditorPage(
+          draft: InvoiceDraft(customerId: 'k1', lines: _lines),
+        ),
+      ),
+    );
+    await _settle(tester);
+    final before = tester.widgetList<TextField>(find.byType(TextField)).toList();
+    await tester.enterText(find.widgetWithText(TextField, 'Qty').first, '2');
+    await _settle(tester);
+    final after = tester.widgetList<TextField>(find.byType(TextField)).toList();
+    expect(after, hasLength(before.length));
+    for (var i = 0; i < before.length; i++) {
+      expect(identical(before[i], after[i]), isTrue, reason: 'field $i was rebuilt');
+    }
+    final line = _lines.first.copyWith(quantity: 2);
+    expect(find.text('${formatJod(round3(line.net + line.tax))} JOD'), findsOneWidget);
+    expect(find.text('${formatJod(Totals.of([line, _lines[1]]).total)} JOD'), findsOneWidget);
+    Get.back<void>();
+    await _settle(tester);
+    Get.reset();
+  });
+
+  testWidgets('customers and items show their error line on their own', (tester) async {
+    await _start(tester, _sizes['desktop']!, 'en', Brightness.light);
+    final catalog = Get.find<CatalogController>();
+    for (final section in [2, 3]) {
+      shellIndex.value = section;
+      await _settle(tester);
+      catalog.error.value = 'the network is down';
+      await tester.pump();
+      expect(find.text('the network is down'), findsOneWidget, reason: 'section $section');
+      catalog.error.value = null;
+      await tester.pump();
+    }
+    Get.reset();
+  });
 }

@@ -10,6 +10,7 @@ import '../../controllers/agent_controller.dart';
 import '../../models/agent_message.dart';
 import '../../widgets/invoice_bits.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/row_cache.dart';
 import '../invoices/invoice_editor_page.dart';
 
 /// Zirr Agent: ask about invoices in Arabic or English, or have it draft one.
@@ -73,11 +74,10 @@ class _AgentPageState extends State<AgentPage> {
               itemBuilder: (context, i) {
                 if (thinking && i == 0) return const GridContainer(child: _Thinking());
                 final index = messages.length - 1 - (i - (thinking ? 1 : 0));
-                // Keyed by place, not by text: a reply that grows as it streams in keeps its bubble.
-                return Appear(
-                  key: ValueKey(index),
-                  child: GridContainer(child: _Bubble(message: messages[index])),
-                );
+                // Keyed by place, not by text: a reply that grows as it streams in keeps its bubble. Each piece of
+                // the reply redraws its own bubble only; the earlier ones are handed back as they were.
+                final message = messages[index];
+                return _bubbles.of(message, () => _BubbleRow(key: ValueKey(index), message: message));
               },
             );
           }),
@@ -111,6 +111,20 @@ class _AgentPageState extends State<AgentPage> {
       ],
     );
   }
+}
+
+/// The bubbles already built, by message.
+final _bubbles = RowCache<AgentMessage>();
+
+class _BubbleRow extends StatelessWidget {
+  const _BubbleRow({required this.message, super.key});
+
+  final AgentMessage message;
+
+  @override
+  Widget build(BuildContext context) => Appear(
+    child: GridContainer(child: _Bubble(message: message)),
+  );
 }
 
 class _Bubble extends StatelessWidget {

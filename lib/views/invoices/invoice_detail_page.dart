@@ -64,6 +64,8 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final linked = Get.find<CompanyController>().company.value?.jofotaraLinked ?? false;
+    // The page watches the open invoice. The send panel and the error line watch the busy flag, the problems and the
+    // error themselves, so sending redraws the panel, not the header, the lines and the totals.
     return Obx(() {
       final invoice = _invoices.current.value;
       return Scaffold(
@@ -98,8 +100,16 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              _JoFotaraPanel(invoice: invoice, linked: linked, busy: _invoices.busy.value, problems: _invoices.problems, onSend: _send),
-                              ErrorLine(_invoices.error.value),
+                              Obx(
+                                () => _JoFotaraPanel(
+                                  invoice: invoice,
+                                  linked: linked,
+                                  busy: _invoices.busy.value,
+                                  problems: _invoices.problems.toList(),
+                                  onSend: _send,
+                                ),
+                              ),
+                              Obx(() => ErrorLine(_invoices.error.value)),
                               if (invoice.editable)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 8),
