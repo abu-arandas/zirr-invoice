@@ -10,6 +10,7 @@ import '../../models/invoice.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/invoice_bits.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/row_cache.dart';
 import '../dashboard/dashboard_page.dart';
 import 'invoice_editor_page.dart';
 
@@ -35,21 +36,23 @@ class InvoicesPage extends StatelessWidget {
               child: GridContainer(
                 child: Padding(
                   padding: const EdgeInsets.only(top: 16, bottom: 8),
-                  child: Obx(
-                    () => Wrap(
+                  child: Obx(() {
+                    // Every status counted in one pass, not one pass per chip.
+                    final counts = {for (final s in InvoiceStatus.values) s: 0};
+                    for (final i in invoices.invoices) {
+                      counts[i.status] = counts[i.status]! + 1;
+                    }
+                    final filter = invoices.filter.value;
+                    return Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        ChoiceChip(label: Text('All'.tr), selected: invoices.filter.value == null, onSelected: (_) => invoices.filter.value = null),
+                        ChoiceChip(label: Text('All'.tr), selected: filter == null, onSelected: (_) => invoices.filter.value = null),
                         for (final s in InvoiceStatus.values)
-                          ChoiceChip(
-                            label: Text('${s.label.tr} (${invoices.count(s)})'),
-                            selected: invoices.filter.value == s,
-                            onSelected: (_) => invoices.filter.value = s,
-                          ),
+                          ChoiceChip(label: Text('${s.label.tr} (${counts[s]})'), selected: filter == s, onSelected: (_) => invoices.filter.value = s),
                       ],
-                    ),
-                  ),
+                    );
+                  }),
                 ),
               ),
             ),
@@ -67,11 +70,8 @@ class InvoicesPage extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 96),
                 sliver: SliverList.builder(
                   itemCount: shown.length,
-                  itemBuilder: (context, i) => Appear(
-                    key: ValueKey(shown[i].id),
-                    delay: AppTheme.stagger * i.clamp(0, 8),
-                    child: GridContainer(child: InvoiceTile(invoice: shown[i])),
-                  ),
+                  // A change of filter hands back the same row for an invoice still shown.
+                  itemBuilder: (context, i) => _rows.of(shown[i], () => _InvoiceRow(key: ValueKey(shown[i].id), invoice: shown[i], index: i)),
                 ),
               );
             }),
@@ -80,4 +80,20 @@ class InvoicesPage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The rows already built, by invoice.
+final _rows = RowCache<Invoice>();
+
+class _InvoiceRow extends StatelessWidget {
+  const _InvoiceRow({required this.invoice, required this.index, super.key});
+
+  final Invoice invoice;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) => Appear(
+    delay: AppTheme.stagger * index.clamp(0, 8),
+    child: GridContainer(child: InvoiceTile(invoice: invoice)),
+  );
 }

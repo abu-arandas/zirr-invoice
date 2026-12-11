@@ -193,23 +193,23 @@ class _InvoiceEditorPageState extends State<InvoiceEditorPage> {
                 const SizedBox(height: 16),
                 Text('Lines'.tr, style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),
-                Obx(
-                  () => Column(
-                    children: [
-                      for (final (i, line) in _editor.lines.indexed)
-                        Appear(
-                          key: ValueKey('$_generation-$i'),
-                          child: _LineEditor(
-                            line: line,
-                            onChanged: (l) => _editor.updateLine(i, l),
-                            onRemove: () => setState(() {
-                              _editor.removeLine(i);
-                              _generation++;
-                            }),
-                          ),
+                // Lines are added and removed only here, with setState, so typing in a line redraws that line's total
+                // and the totals below, not every line.
+                Column(
+                  children: [
+                    for (final (i, line) in _editor.lines.indexed)
+                      Appear(
+                        key: ValueKey('$_generation-$i'),
+                        child: _LineEditor(
+                          line: line,
+                          onChanged: (l) => _editor.updateLine(i, l),
+                          onRemove: () => setState(() {
+                            _editor.removeLine(i);
+                            _generation++;
+                          }),
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
                 Wrap(
                   spacing: 8,
@@ -272,6 +272,9 @@ class _LineEditorState extends State<_LineEditor> {
   late final _price = TextEditingController(text: _plain(widget.line.unitPrice));
   late final _discount = TextEditingController(text: widget.line.discount == 0 ? '' : _plain(widget.line.discount));
 
+  /// The line as typed so far. Only this line's total watches it.
+  late final _line = ValueNotifier(widget.line);
+
   static String _plain(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : '$v';
   static double _read(String s) => double.tryParse(s.trim().replaceAll(',', '.')) ?? 0;
 
@@ -280,18 +283,20 @@ class _LineEditorState extends State<_LineEditor> {
     for (final c in [_description, _quantity, _price, _discount]) {
       c.dispose();
     }
+    _line.dispose();
     super.dispose();
   }
 
-  void _changed({TaxCategory? category}) => widget.onChanged(
-    widget.line.copyWith(
+  void _changed({TaxCategory? category}) {
+    _line.value = _line.value.copyWith(
       description: _description.text,
       quantity: _read(_quantity.text),
       unitPrice: _read(_price.text),
       discount: _read(_discount.text),
       taxCategory: category,
-    ),
-  );
+    );
+    widget.onChanged(_line.value);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -363,7 +368,10 @@ class _LineEditorState extends State<_LineEditor> {
                     ),
                   ),
                   GridCol(
-                    child: Align(alignment: AlignmentDirectional.centerEnd, child: Jod(round3(widget.line.net + widget.line.tax), strong: true)),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: ValueListenableBuilder(valueListenable: _line, builder: (context, line, _) => Jod(round3(line.net + line.tax), strong: true)),
+                    ),
                   ),
                 ],
               ),

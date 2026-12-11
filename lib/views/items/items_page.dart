@@ -10,6 +10,7 @@ import '../../models/item.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/invoice_bits.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/row_cache.dart';
 
 /// What the company sells, with prices before tax, ready to add to invoices.
 class ItemsPage extends StatelessWidget {
@@ -34,40 +35,14 @@ class ItemsPage extends StatelessWidget {
             padding: const EdgeInsets.only(top: 16, bottom: 96),
             itemCount: list.isEmpty || waiting ? 2 : list.length + 1,
             itemBuilder: (context, i) {
-              if (i == 0) return GridContainer(child: ErrorLine(catalog.error.value));
+              // The error line watches its own value: read here, in the list's builder, no Obx would see it change.
+              if (i == 0) return GridContainer(child: Obx(() => ErrorLine(catalog.error.value)));
               if (waiting) return const LoadingRows();
               if (list.isEmpty) {
                 return const EmptyState(icon: Icons.inventory_2, title: 'No items yet', message: 'Add the products and services you invoice most.');
               }
               final item = list[i - 1];
-              return Appear(
-                key: ValueKey(item.id),
-                delay: AppTheme.stagger * (i - 1).clamp(0, 8),
-                child: GridContainer(
-                  child: Card(
-                    elevation: 0,
-                    margin: const EdgeInsets.symmetric(vertical: 4),
-                    color: Theme.of(context).colorScheme.surfaceContainerLow,
-                    shape: AppTheme.shape(16),
-                    child: ListTile(
-                      title: Text(item.name),
-                      subtitle: Text(
-                        item.taxCategory == TaxCategory.standard
-                            ? '${item.taxCategory.label.tr} ${item.taxRate.toStringAsFixed(0)}%'
-                            : item.taxCategory.label.tr,
-                      ),
-                      onTap: () => unawaited(_editItem(context, item)),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Jod(item.unitPrice, strong: true),
-                          IconButton(tooltip: 'Delete'.tr, icon: const Icon(Icons.delete_outline), onPressed: () => unawaited(catalog.removeItem(item))),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
+              return _rows.of(item, () => _ItemRow(key: ValueKey(item.id), item: item, index: i - 1));
             },
           );
         }),
@@ -155,4 +130,44 @@ class _ItemDialogState extends State<_ItemDialog> {
       FilledButton(key: const Key('save-item'), onPressed: _save, child: Text('Save'.tr)),
     ],
   );
+}
+
+/// The rows already built: saving one item hands back the same row for every other.
+final _rows = RowCache<Item>();
+
+class _ItemRow extends StatelessWidget {
+  const _ItemRow({required this.item, required this.index, super.key});
+
+  final Item item;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final catalog = Get.find<CatalogController>();
+    return Appear(
+      delay: AppTheme.stagger * index.clamp(0, 8),
+      child: GridContainer(
+        child: Card(
+          elevation: 0,
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          shape: AppTheme.shape(16),
+          child: ListTile(
+            title: Text(item.name),
+            subtitle: Text(
+              item.taxCategory == TaxCategory.standard ? '${item.taxCategory.label.tr} ${item.taxRate.toStringAsFixed(0)}%' : item.taxCategory.label.tr,
+            ),
+            onTap: () => unawaited(_editItem(context, item)),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Jod(item.unitPrice, strong: true),
+                IconButton(tooltip: 'Delete'.tr, icon: const Icon(Icons.delete_outline), onPressed: () => unawaited(catalog.removeItem(item))),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

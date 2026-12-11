@@ -10,6 +10,7 @@ import '../../models/customer.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/invoice_bits.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/row_cache.dart';
 
 /// The company's customers, with the ID JoFotara identifies each by.
 class CustomersPage extends StatelessWidget {
@@ -34,34 +35,51 @@ class CustomersPage extends StatelessWidget {
             padding: const EdgeInsets.only(top: 16, bottom: 96),
             itemCount: list.isEmpty || waiting ? 2 : list.length + 1,
             itemBuilder: (context, i) {
-              if (i == 0) return GridContainer(child: ErrorLine(catalog.error.value));
+              // The error line watches its own value: read here, in the list's builder, no Obx would see it change.
+              if (i == 0) return GridContainer(child: Obx(() => ErrorLine(catalog.error.value)));
               if (waiting) return const LoadingRows();
               if (list.isEmpty) {
                 return const EmptyState(icon: Icons.groups, title: 'No customers yet', message: 'Add the companies you invoice, with their tax number.');
               }
               final c = list[i - 1];
-              return Appear(
-                key: ValueKey(c.id),
-                delay: AppTheme.stagger * (i - 1).clamp(0, 8),
-                child: GridContainer(
-                  child: Card(
-                    elevation: 0,
-                    margin: const EdgeInsets.symmetric(vertical: 4),
-                    color: Theme.of(context).colorScheme.surfaceContainerLow,
-                    shape: AppTheme.shape(16),
-                    child: ListTile(
-                      leading: CircleAvatar(child: Text(c.name.characters.first.toUpperCase())),
-                      title: Text(c.name),
-                      subtitle: Text(c.idNumber == null ? c.idType.label.tr : '${c.idType.label.tr}: ${c.idNumber}'),
-                      onTap: () => unawaited(editCustomer(context, c)),
-                      trailing: IconButton(tooltip: 'Delete'.tr, icon: const Icon(Icons.delete_outline), onPressed: () => unawaited(catalog.removeCustomer(c))),
-                    ),
-                  ),
-                ),
-              );
+              return _rows.of(c, () => _CustomerRow(key: ValueKey(c.id), customer: c, index: i - 1));
             },
           );
         }),
+      ),
+    );
+  }
+}
+
+/// The rows already built: saving one customer hands back the same row for every other.
+final _rows = RowCache<Customer>();
+
+class _CustomerRow extends StatelessWidget {
+  const _CustomerRow({required this.customer, required this.index, super.key});
+
+  final Customer customer;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final catalog = Get.find<CatalogController>();
+    final c = customer;
+    return Appear(
+      delay: AppTheme.stagger * index.clamp(0, 8),
+      child: GridContainer(
+        child: Card(
+          elevation: 0,
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          shape: AppTheme.shape(16),
+          child: ListTile(
+            leading: CircleAvatar(child: Text(c.name.characters.first.toUpperCase())),
+            title: Text(c.name),
+            subtitle: Text(c.idNumber == null ? c.idType.label.tr : '${c.idType.label.tr}: ${c.idNumber}'),
+            onTap: () => unawaited(editCustomer(context, c)),
+            trailing: IconButton(tooltip: 'Delete'.tr, icon: const Icon(Icons.delete_outline), onPressed: () => unawaited(catalog.removeCustomer(c))),
+          ),
+        ),
       ),
     );
   }
