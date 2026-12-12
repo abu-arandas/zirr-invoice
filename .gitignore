@@ -46,3 +46,10 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local secrets and dart-define files: only the example is committed.
+.env
+.env.*
+!.env.example
+supabase/.env
+supabase/functions/.env
